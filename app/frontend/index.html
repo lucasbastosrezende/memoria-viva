@@ -1,0 +1,362 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Memória Viva · Atas e Gravações de Reuniões</title>
+  <link rel="stylesheet" href="/static/styles.css">
+</head>
+<body>
+  <div class="strip">
+    <span>Prefeitura de Porto Velho · SEMEC · DGEO</span>
+    <span>100% Local (Rede Interna)</span>
+    <div class="pill-hw" id="hwStrip">
+      <span class="dot warn"></span>
+      <span>Verificando GPU e Ollama...</span>
+    </div>
+  </div>
+
+  <header class="hd">
+    <div class="logo">
+      <div class="trib"><i></i><i></i><i></i></div>
+      <div>
+        <b>Memória Viva</b>
+        <small>Atas, Gravações e Inteligência Artificial Local</small>
+      </div>
+    </div>
+
+    <nav class="tabs" id="mainNav">
+      <button class="active" data-tab="reunioes">Reuniões &amp; Gravação</button>
+      <button data-tab="atas-ref">Atas Anteriores (Modelos)</button>
+      <button data-tab="busca">Busca no Acervo</button>
+      <button data-tab="hardware">Modelos IA &amp; GPU</button>
+      <button data-tab="auditoria">Auditoria</button>
+    </nav>
+
+    <div class="hd-right">
+      <select class="select" id="globalLlmSelect" style="width:auto;min-width:190px" title="Modelo LLM local (Ollama)">
+        <option value="auto">LLM: Automático</option>
+      </select>
+      <button class="btn pri" id="btnNovaReuniaoTop">+ Nova Reunião</button>
+    </div>
+  </header>
+
+  <main>
+    <!-- ================= ABA 1: REUNIÕES & GRAVAÇÃO ================= -->
+    <section id="tab-reunioes">
+      <div class="meetings-layout">
+        <aside class="card sidebar">
+          <div class="sidebar-head">
+            <h2>Reuniões</h2>
+            <button class="btn sm pri" id="btnNovaReuniaoSide">+ Nova</button>
+          </div>
+          <div class="meeting-list" id="meetingList">
+            <p class="muted">Carregando reuniões...</p>
+          </div>
+        </aside>
+
+        <div id="meetingDetailArea">
+          <div class="card" style="text-align:center;padding:48px 24px">
+            <h2 style="font-family:var(--f-disp);margin-bottom:8px">Bem-vindo ao Memória Viva</h2>
+            <p class="muted" style="max-width:540px;margin:0 auto 18px">
+              Crie uma nova reunião para gravar ao vivo pelo microfone ou enviar uma gravação existente,
+              transcrever localmente com Whisper e gerar resumo + ata formal baseada nas atas anteriores do setor.
+            </p>
+            <button class="btn pri" id="btnNovaReuniaoEmpty">+ Criar primeira reunião</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= ABA 2: ATAS ANTERIORES (MODELOS) ================= -->
+    <section id="tab-atas-ref" hidden>
+      <div class="card">
+        <div class="row-between">
+          <div>
+            <h2 style="font-family:var(--f-disp)">Atas Anteriores (Base de Estilo e Referência)</h2>
+            <p class="muted">
+              Importe atas reais do setor (.docx, .pdf, .txt ou .md). A IA usa essas atas para aprender o cabeçalho,
+              linguagem formal, seções e fecho oficial ao redigir novas atas.
+            </p>
+          </div>
+          <div class="row-gap">
+            <button class="btn pri" id="btnOpenUploadAta">+ Importar Arquivo (.docx / .pdf / .txt)</button>
+            <button class="btn" id="btnOpenPasteAta">+ Colar Texto de Ata</button>
+          </div>
+        </div>
+
+        <div class="table-wrap">
+          <table class="tbl">
+            <thead>
+              <tr>
+                <th>Título / Número</th>
+                <th>Setor</th>
+                <th>Data</th>
+                <th>Acesso</th>
+                <th>Origem</th>
+                <th>Ações</th>
+              </tr>
+            </thead>
+            <tbody id="atasRefBody">
+              <tr><td colspan="6" class="muted">Carregando...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= ABA 3: BUSCA NO ACERVO ================= -->
+    <section id="tab-busca" hidden>
+      <div class="card">
+        <h2 style="font-family:var(--f-disp);margin-bottom:4px">Busca Inteligente no Acervo</h2>
+        <p class="muted" style="margin-bottom:14px">
+          Pesquise em todas as gravações transcritas, atas geradas e atas anteriores. O filtro de nível de acesso é aplicado antes da IA.
+        </p>
+
+        <div class="search-bar">
+          <input id="searchInput" type="text" placeholder="Ex.: O que ficou decidido sobre a base cartográfica da Zona Leste?">
+          <select id="searchPerfil" class="select" style="width:auto">
+            <option value="publico">Perfil: Público</option>
+            <option value="restrito" selected>Perfil: Restrito (Setor)</option>
+            <option value="sigiloso">Perfil: Sigiloso</option>
+          </select>
+          <button class="btn pri" id="btnBuscar">Buscar</button>
+        </div>
+
+        <div class="row-gap mt-12">
+          <label class="row-gap" style="font-size:13.5px;cursor:pointer">
+            <input type="checkbox" id="searchUseAi" checked>
+            Gerar resposta sintetizada por IA local com citação de fontes
+          </label>
+        </div>
+
+        <div id="searchResults" class="mt-16"></div>
+      </div>
+    </section>
+
+    <!-- ================= ABA 4: MODELOS IA & GPU ================= -->
+    <section id="tab-hardware" hidden>
+      <div class="kpis" id="hwKpis"></div>
+
+      <div class="card">
+        <div class="row-between">
+          <div>
+            <h3 style="font-family:var(--f-disp)">Gerenciamento de Memória (GPU / VRAM)</h3>
+            <p class="muted">
+              Para modelos grandes (24B–32B) na GPU de 24 GB, libere a VRAM do Whisper após transcrever.
+            </p>
+          </div>
+          <div class="row-gap">
+            <button class="btn" id="btnRefreshHw">Atualizar Status</button>
+            <button class="btn warn" id="btnUnloadWhisper">Descarregar Whisper da VRAM</button>
+          </div>
+        </div>
+        <div id="whisperStatusBox" class="mt-12 muted"></div>
+      </div>
+
+      <div class="card">
+        <h3 style="font-family:var(--f-disp)">Modelos LLM Locais (Ollama) — Recomendados para até 24 GB VRAM</h3>
+        <p class="muted" id="ollamaStatusText">Verificando Ollama...</p>
+
+        <div class="table-wrap">
+          <table class="tbl">
+            <thead>
+              <tr>
+                <th>Modelo</th>
+                <th>VRAM Aprox.</th>
+                <th>Categoria</th>
+                <th>Indicação</th>
+                <th>Velocidade Estimada</th>
+                <th>Status / Ação</th>
+              </tr>
+            </thead>
+            <tbody id="llmCatalogBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= ABA 5: AUDITORIA ================= -->
+    <section id="tab-auditoria" hidden>
+      <div class="card">
+        <div class="row-between">
+          <div>
+            <h2 style="font-family:var(--f-disp)">Trilha de Auditoria</h2>
+            <p class="muted">Registro cronológico de gravações, transcrições, gerações de ata, revisões humanas e consultas.</p>
+          </div>
+          <button class="btn sm" id="btnRefreshAudit">Atualizar</button>
+        </div>
+        <div class="table-wrap">
+          <table class="tbl">
+            <thead>
+              <tr>
+                <th>Data / Hora</th>
+                <th>Ação</th>
+                <th>Usuário</th>
+                <th>Nível</th>
+                <th>Detalhes</th>
+              </tr>
+            </thead>
+            <tbody id="auditBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- ================= MODAL: NOVA REUNIÃO ================= -->
+  <div class="modal-backdrop" id="modalNovaReuniao" hidden>
+    <div class="modal-box">
+      <div class="modal-head">
+        <h3>Nova Reunião</h3>
+        <button class="btn sm" data-close="modalNovaReuniao">Fechar</button>
+      </div>
+      <form id="formNovaReuniao" class="form-grid">
+        <div class="field full">
+          <label>Título da Reunião *</label>
+          <input class="input" name="titulo" required placeholder="Ex.: Reunião Técnica de Alinhamento DGEO">
+        </div>
+        <div class="field">
+          <label>Setor / Secretaria</label>
+          <input class="input" name="setor" value="DGEO / SEMEC">
+        </div>
+        <div class="field">
+          <label>Data da Reunião</label>
+          <input class="input" type="date" name="data_reuniao" id="novaDataInput">
+        </div>
+        <div class="field">
+          <label>Local</label>
+          <input class="input" name="local" value="Sala de Reuniões do DGEO">
+        </div>
+        <div class="field">
+          <label>Número da Ata (opcional)</label>
+          <input class="input" name="numero_ata" placeholder="Ex.: 014/2026">
+        </div>
+        <div class="field">
+          <label>Nível de Acesso (padrão SEI)</label>
+          <select class="select" name="nivel_acesso">
+            <option value="publico">Público</option>
+            <option value="restrito" selected>Restrito</option>
+            <option value="sigiloso">Sigiloso</option>
+          </select>
+        </div>
+        <div class="field full">
+          <label>Participantes</label>
+          <input class="input" name="participantes" placeholder="Ex.: Diretor do DGEO; Coordenação de Cartografia; Analista...">
+        </div>
+        <div class="field full">
+          <label>Pauta</label>
+          <textarea class="textarea" name="pauta" placeholder="Principais itens da pauta (opcional)"></textarea>
+        </div>
+        <div class="field full row-between" style="margin-top:6px">
+          <button type="button" class="btn" data-close="modalNovaReuniao">Cancelar</button>
+          <button type="submit" class="btn pri">Criar Reunião</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ================= MODAL: UPLOAD ATA REFERÊNCIA ================= -->
+  <div class="modal-backdrop" id="modalUploadAta" hidden>
+    <div class="modal-box">
+      <div class="modal-head">
+        <h3>Importar Ata Anterior (.docx, .pdf, .txt, .md)</h3>
+        <button class="btn sm" data-close="modalUploadAta">Fechar</button>
+      </div>
+      <form id="formUploadAta" class="form-grid">
+        <div class="field full">
+          <label>Arquivo da Ata *</label>
+          <input class="input" type="file" name="file" accept=".docx,.pdf,.txt,.md" required>
+        </div>
+        <div class="field full">
+          <label>Título (opcional — usa nome do arquivo se vazio)</label>
+          <input class="input" name="titulo" placeholder="Ex.: Ata Ordinária nº 008/2025">
+        </div>
+        <div class="field">
+          <label>Setor</label>
+          <input class="input" name="setor" value="DGEO / SEMEC">
+        </div>
+        <div class="field">
+          <label>Data</label>
+          <input class="input" type="date" name="data_reuniao">
+        </div>
+        <div class="field">
+          <label>Número da Ata</label>
+          <input class="input" name="numero_ata" placeholder="008/2025">
+        </div>
+        <div class="field">
+          <label>Nível de Acesso</label>
+          <select class="select" name="nivel_acesso">
+            <option value="publico">Público</option>
+            <option value="restrito" selected>Restrito</option>
+            <option value="sigiloso">Sigiloso</option>
+          </select>
+        </div>
+        <div class="field full row-between">
+          <button type="button" class="btn" data-close="modalUploadAta">Cancelar</button>
+          <button type="submit" class="btn pri">Importar Ata</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ================= MODAL: COLAR ATA REFERÊNCIA ================= -->
+  <div class="modal-backdrop" id="modalPasteAta" hidden>
+    <div class="modal-box">
+      <div class="modal-head">
+        <h3>Cadastrar Ata Anterior (Colar Texto)</h3>
+        <button class="btn sm" data-close="modalPasteAta">Fechar</button>
+      </div>
+      <form id="formPasteAta" class="form-grid">
+        <div class="field full">
+          <label>Título *</label>
+          <input class="input" name="titulo" required placeholder="Ex.: Ata de Reunião Técnica nº 012/2025">
+        </div>
+        <div class="field">
+          <label>Setor</label>
+          <input class="input" name="setor" value="DGEO / SEMEC">
+        </div>
+        <div class="field">
+          <label>Data</label>
+          <input class="input" type="date" name="data_reuniao">
+        </div>
+        <div class="field">
+          <label>Número da Ata</label>
+          <input class="input" name="numero_ata">
+        </div>
+        <div class="field">
+          <label>Nível de Acesso</label>
+          <select class="select" name="nivel_acesso">
+            <option value="publico">Público</option>
+            <option value="restrito" selected>Restrito</option>
+            <option value="sigiloso">Sigiloso</option>
+          </select>
+        </div>
+        <div class="field full">
+          <label>Texto Completo da Ata *</label>
+          <textarea class="textarea" name="conteudo" style="min-height:220px" required placeholder="Cole aqui o texto completo de uma ata anterior do setor..."></textarea>
+        </div>
+        <div class="field full row-between">
+          <button type="button" class="btn" data-close="modalPasteAta">Cancelar</button>
+          <button type="submit" class="btn pri">Salvar Ata de Referência</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ================= MODAL: VISUALIZAR ATA REFERÊNCIA ================= -->
+  <div class="modal-backdrop" id="modalViewAta" hidden>
+    <div class="modal-box" style="max-width:780px">
+      <div class="modal-head">
+        <h3 id="viewAtaTitle">Ata de Referência</h3>
+        <button class="btn sm" data-close="modalViewAta">Fechar</button>
+      </div>
+      <pre id="viewAtaContent" style="white-space:pre-wrap;font-family:var(--f-mono);font-size:13px;background:#FBF9F3;padding:16px;border-radius:10px;border:1px solid var(--line);max-height:68vh;overflow:auto"></pre>
+    </div>
+  </div>
+
+  <div class="toast" id="toast" hidden></div>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>

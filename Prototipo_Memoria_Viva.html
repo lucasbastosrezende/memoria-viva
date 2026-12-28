@@ -1,0 +1,1209 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Memória Viva · Protótipo navegável (dados fictícios)</title>
+<style>
+:root{
+  /* mesma identidade da apresentação: amarelo, verde e azul da Prefeitura de Porto Velho */
+  --am:#FFDD00; --vd:#6BBE56; --az:#1F4494;
+  --azd:#152F6B; --az2:#2B55AE; --vdd:#2F7D32; --aml:#FFF6C2; --amt:#FFFBE3;
+  --ink:#14213D; --mut:#56637D; --soft:#66738B; --line:#DCE3EE; --tint:#F4F6FA; --azt:#E8EEF9; --vdt:#EAF6E5;
+  --rd:#A3263A; --rdt:#FBEAEC; --amd:#7A5B00;
+  --ease:cubic-bezier(.16,1,.3,1);
+  --f-ui:"Segoe UI Variable Text","Segoe UI",system-ui,-apple-system,"Helvetica Neue",Arial,sans-serif;
+  --f-disp:"Segoe UI Variable Display","Segoe UI",system-ui,-apple-system,"Helvetica Neue",Arial,sans-serif;
+  --f-num:Bahnschrift,"DIN Alternate","Roboto Condensed","Arial Narrow",sans-serif;
+  --f-mono:"Cascadia Mono","Cascadia Code",Consolas,"SF Mono",Menlo,monospace;
+  --f-type:"Courier New",Courier,"Nimbus Mono PS",monospace;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html{font-size:calc(9.6px + .44vw);-webkit-text-size-adjust:100%}
+@media (max-width:1000px){html{font-size:15px}}
+body{font-family:var(--f-ui);color:var(--ink);background:var(--tint);min-height:100vh;display:flex;flex-direction:column;-webkit-font-smoothing:antialiased}
+button,input,select{font:inherit;color:inherit}
+button{background:none;border:0;cursor:pointer;text-align:inherit}
+:focus-visible{outline:3px solid var(--am);outline-offset:2px}
+.ic{width:1em;height:1em;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none;vertical-align:-.14em}
+svg.sprite{position:absolute;width:0;height:0;overflow:hidden}
+[hidden]{display:none!important}
+
+/* ---------- faixa e cabeçalho ---------- */
+.strip{height:2.5rem;background:var(--az);color:#fff;display:flex;align-items:center;gap:1rem;padding:0 2rem;font:600 .9rem/1 var(--f-num);letter-spacing:.14em;text-transform:uppercase;white-space:nowrap;overflow:hidden}
+.strip i{font-style:normal;color:#9FB4E2}
+.strip .demo{margin-left:auto;display:flex;align-items:center;gap:.6rem}
+.strip .demo b{width:.6rem;height:.6rem;border-radius:50%;background:var(--am);box-shadow:0 0 0 .3rem rgba(255,221,0,.28)}
+header.hd{background:#fff;border-bottom:1.5px solid var(--line);display:flex;align-items:center;gap:1.6rem;padding:.85rem 2rem;position:sticky;top:0;z-index:20;flex-wrap:wrap}
+.logo{display:flex;align-items:center;gap:1rem;white-space:nowrap}
+.trib{display:flex;gap:.3rem;align-items:flex-end}
+.trib i{display:block;width:.55rem;height:2.5rem;border-radius:.15rem}
+.trib i:nth-child(1){background:var(--am)} .trib i:nth-child(2){background:var(--vd)} .trib i:nth-child(3){background:var(--az)}
+.logo b{display:block;font:700 1.75rem/1.05 var(--f-disp);letter-spacing:-.01em}
+.logo small{display:block;font:400 .95rem/1.25 var(--f-ui);color:var(--mut)}
+nav.tabs{display:flex;gap:.35rem}
+nav.tabs button{padding:.6rem 1.05rem;border-radius:.7rem;font:600 1.05rem var(--f-ui);color:var(--mut);display:flex;align-items:center;gap:.5rem}
+nav.tabs button:hover{background:var(--tint);color:var(--ink)}
+nav.tabs button[aria-selected=true]{color:var(--az);background:var(--azt)}
+nav.tabs .cnt{font:700 .75rem/1 var(--f-num);background:var(--am);color:var(--ink);border-radius:999px;padding:.25rem .45rem;min-width:1.4rem;text-align:center}
+.hd-r{margin-left:auto;display:flex;align-items:center;gap:.8rem;flex-wrap:wrap}
+.perfil{display:flex;align-items:center;gap:.6rem;font:400 .95rem var(--f-ui);color:var(--mut);border-radius:999px}
+.sel{appearance:none;-webkit-appearance:none;border:1.5px solid var(--line);border-radius:999px;padding:.45rem 2.3rem .45rem 1rem;font:600 .95rem var(--f-ui);color:var(--ink);background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2356637D' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") no-repeat right .8rem center/.95rem;cursor:pointer}
+.sel:hover{border-color:var(--soft)}
+.btn{display:inline-flex;align-items:center;gap:.5rem;padding:.55rem 1rem;border-radius:.7rem;font:600 .95rem var(--f-ui);border:1.5px solid var(--line);background:#fff;color:var(--ink);white-space:nowrap}
+.btn:hover{border-color:var(--az);color:var(--az)}
+.btn.pri{background:var(--az);border-color:var(--az);color:#fff}
+.btn.pri:hover{background:var(--az2);color:#fff}
+.btn.mini{font-size:.86rem;padding:.38rem .75rem;border-radius:.55rem}
+.btn.on{background:var(--aml);border-color:var(--am);color:var(--ink)}
+
+/* ---------- conteúdo ---------- */
+main{flex:1;width:100%;max-width:112rem;margin:0 auto;padding:1.5rem 2rem 2.2rem}
+.sbar{display:flex;align-items:center;gap:.8rem;background:#fff;border:3px solid var(--az);border-radius:1.1rem;padding:.35rem .35rem .35rem 1.3rem;box-shadow:0 1.2rem 3rem -1.8rem rgba(31,68,148,.55)}
+.sbar>.ic{font-size:1.6rem;color:var(--az);stroke-width:2.4}
+.sbar input{flex:1;min-width:0;border:0;outline:0;font:400 1.45rem/1.2 var(--f-ui);padding:.75rem 0;background:transparent}
+.sbar input::placeholder{color:#7C889E}
+.sbar .go{background:var(--az);color:#fff;font:700 1.25rem var(--f-disp);padding:.85rem 1.9rem;border-radius:.8rem}
+.sbar .go:hover{background:var(--az2)}
+.filt{display:flex;align-items:center;gap:.55rem;flex-wrap:wrap;margin-top:.95rem}
+.lbl{font:600 .8rem var(--f-num);letter-spacing:.14em;text-transform:uppercase;color:var(--mut);margin-right:.1rem}
+.chip{font:400 .95rem var(--f-ui);color:var(--mut);border:1.5px solid var(--line);border-radius:999px;padding:.42rem 1.05rem;background:#fff}
+.chip:hover{border-color:var(--soft)}
+.chip[aria-pressed=true]{background:var(--aml);border-color:var(--am);color:var(--ink);font-weight:600}
+.filt .sep{width:1.5px;height:1.6rem;background:var(--line);margin:0 .45rem}
+.filt .note{margin-left:auto;font-size:.92rem;color:var(--mut);display:flex;align-items:center;gap:.45rem}
+.filt .note .ic{color:var(--az)}
+
+.kick{font:600 .85rem/1.2 var(--f-num);letter-spacing:.16em;text-transform:uppercase;color:var(--az);display:flex;align-items:center;gap:.6rem}
+.kick i{width:.62rem;height:.62rem;border-radius:50%;background:var(--vd)}
+.home{margin-top:1.9rem}
+.sug{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1rem;margin-top:.95rem}
+.sug button{background:#fff;border:1.5px solid var(--line);border-radius:1.1rem;padding:1.05rem 1.25rem 1rem;display:flex;flex-direction:column;gap:.55rem;transition:border-color .2s,transform .25s var(--ease),box-shadow .25s}
+.sug button:hover{border-color:var(--az);transform:translateY(-2px);box-shadow:0 1rem 2rem -1.4rem rgba(31,68,148,.5)}
+.sug small{font:600 .78rem var(--f-num);letter-spacing:.12em;text-transform:uppercase;color:var(--mut);display:flex;align-items:center;gap:.45rem}
+.sug span{font:600 1.16rem/1.35 var(--f-disp);color:var(--ink)}
+.sug em{font-style:normal;font-size:.92rem;color:var(--az);display:flex;align-items:center;gap:.35rem;margin-top:auto;font-weight:600}
+.sug .out small{color:var(--rd)}
+.how3{display:grid;grid-template-columns:repeat(3,1fr);gap:1rem;margin-top:1.4rem}
+.how3 div{display:flex;gap:.9rem;align-items:flex-start;padding:1rem 1.15rem;border-radius:1.1rem;background:var(--azt)}
+.how3 b{font:700 1.7rem/1 var(--f-num);color:var(--az)}
+.how3 p{font-size:1rem;line-height:1.42}
+.tipx{margin-top:1.1rem;font-size:.98rem;color:var(--mut);line-height:1.9}
+.tipx button{font:600 .9rem var(--f-mono);background:#fff;border:1.5px solid var(--line);border-radius:.45rem;padding:.12rem .5rem;color:var(--az)}
+.tipx button:hover{border-color:var(--az)}
+
+/* ---------- resultados ---------- */
+.res{display:grid;grid-template-columns:minmax(0,62rem);gap:1.4rem;margin-top:1.5rem;align-items:start}
+.res.open{grid-template-columns:minmax(0,1fr) minmax(0,1.1fr)}
+.card{background:#fff;border:1.5px solid var(--line);border-radius:1.25rem;padding:1.45rem 1.65rem}
+.q-echo{font-size:1rem;color:var(--mut);display:flex;gap:.5rem;align-items:baseline;flex-wrap:wrap;margin-bottom:.9rem}
+.q-echo q{font-weight:600;color:var(--ink)}
+.think{display:grid;gap:.6rem;margin-top:.4rem}
+.think div{display:flex;align-items:center;gap:.7rem;font-size:1.05rem;color:var(--mut);opacity:0;transform:translateY(.4rem);transition:opacity .4s,transform .4s var(--ease)}
+.think div.on{opacity:1;transform:none}
+.think div.ok{color:var(--ink)}
+.spn{width:1.1rem;height:1.1rem;border-radius:50%;border:2.5px solid var(--line);border-top-color:var(--az);animation:spin .8s linear infinite;flex:none}
+.okc{color:var(--vdd);font-size:1.15rem;stroke-width:3}
+@keyframes spin{to{transform:rotate(360deg)}}
+.ans{font:400 1.32rem/1.58 var(--f-ui);margin-top:.65rem}
+.ans b{font-weight:700}
+.w{opacity:0;transition:opacity .3s}
+.w.on{opacity:1}
+.cite{display:inline-flex;align-items:center;justify-content:center;min-width:1.65rem;height:1.45rem;padding:0 .35rem;margin-left:.22rem;border-radius:.4rem;background:var(--azt);color:var(--az);font:700 .85rem/1 var(--f-num);vertical-align:.16em}
+.cite:hover{background:var(--az);color:#fff}
+.disc{display:flex;gap:.5rem;align-items:center;margin-top:.9rem;font-size:.92rem;color:var(--mut)}
+.fade{opacity:0;transform:translateY(.4rem);transition:opacity .45s,transform .45s var(--ease)}
+.fade.in{opacity:1;transform:none}
+.fl{margin-top:1.25rem;font:600 .8rem var(--f-num);letter-spacing:.16em;text-transform:uppercase;color:var(--mut)}
+.sc{margin-top:.6rem;display:flex;align-items:stretch;border:1.5px solid var(--line);border-radius:.9rem;background:#fff;transition:border-color .2s,background .2s}
+.sc:hover{border-color:var(--az)}
+.sc.sel{border-color:var(--az);background:var(--azt)}
+.sc-open{flex:1;min-width:0;display:flex;align-items:center;gap:1rem;padding:.75rem 0 .75rem 1rem}
+.tag{font:700 .8rem/1 var(--f-num);letter-spacing:.06em;padding:.42rem .55rem;border-radius:.45rem;flex:none}
+.tag.pdf{background:var(--am);color:var(--ink)} .tag.mov{background:var(--vd);color:var(--ink)}
+.sc .t{flex:1;min-width:0}
+.sc .t b{display:block;font:700 1.05rem/1.3 var(--f-disp)}
+.sc .t span{display:block;font-size:.88rem;color:var(--mut);margin-top:.15rem}
+.lv{display:inline-flex;align-items:center;gap:.35rem;font:600 .8rem var(--f-ui);padding:.28rem .65rem;border-radius:999px;flex:none;white-space:nowrap}
+.lv.publico{color:var(--vdd);background:var(--vdt)} .lv.restrito{color:var(--az);background:var(--azt)} .lv.sigiloso{color:var(--rd);background:var(--rdt)}
+.cp{flex:none;width:2.8rem;display:grid;place-items:center;color:var(--soft);border-left:1.5px solid var(--line);border-radius:0 .9rem .9rem 0}
+.cp:hover{background:var(--tint);color:var(--az)}
+details.how{margin-top:1.15rem;border-top:1.5px solid var(--line);padding-top:.95rem}
+details.how summary{cursor:pointer;font:600 1rem var(--f-ui);color:var(--az);list-style:none;display:flex;align-items:center;gap:.5rem}
+details.how summary::-webkit-details-marker{display:none}
+details.how summary::after{content:"";width:.5rem;height:.5rem;border-right:2.5px solid currentColor;border-bottom:2.5px solid currentColor;transform:rotate(45deg) translateY(-.15rem);margin-left:.2rem;transition:transform .2s}
+details.how[open] summary::after{transform:rotate(-135deg)}
+details.how ol{margin:.75rem 0 0 1.3rem;display:grid;gap:.45rem;font-size:.98rem;line-height:1.45}
+details.how li span{color:var(--mut)}
+.rate{display:flex;align-items:center;gap:.4rem;margin-top:1rem;font-size:.92rem;color:var(--mut);flex-wrap:wrap}
+.star{font-size:1.25rem;color:#C5CDDB;padding:0 .05rem;line-height:1}
+.star.on,.rate:not(.done) .star:hover,.rate:not(.done) .star:has(~ .star:hover){color:#E0B800}
+.rate.done .star{cursor:default}
+.nf{display:flex;gap:1.2rem;align-items:flex-start}
+.nf .ico{width:3.3rem;height:3.3rem;border-radius:1rem;background:var(--aml);display:grid;place-items:center;font-size:1.6rem;color:var(--amd);flex:none}
+.nf h3{font:700 1.42rem/1.28 var(--f-disp)}
+.nf p{font-size:1.05rem;line-height:1.5;color:var(--mut);margin-top:.45rem}
+.rel{margin-top:.6rem;display:flex;flex-wrap:wrap;gap:.5rem}
+.rel button{font-size:.95rem;border:1.5px solid var(--line);border-radius:999px;padding:.4rem .95rem;background:#fff;color:var(--az);font-weight:600}
+.rel button:hover{border-color:var(--az)}
+
+/* ---------- visualizador ---------- */
+.vw{position:sticky;top:6.3rem;max-height:calc(100vh - 7.4rem);display:flex;flex-direction:column;padding:0;overflow:hidden}
+.vw-hd{display:flex;align-items:center;gap:.9rem;padding:.95rem 1.25rem;border-bottom:1.5px solid var(--line)}
+.vw-hd .t{flex:1;min-width:0}
+.vw-hd .t b{display:block;font:700 1.12rem/1.25 var(--f-disp);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.vw-hd .t span{font-size:.88rem;color:var(--mut);display:flex;gap:.5rem;align-items:center;margin-top:.2rem;flex-wrap:wrap}
+.x{width:2.5rem;height:2.5rem;border-radius:.7rem;display:grid;place-items:center;color:var(--mut);font-size:1.3rem;flex:none}
+.x:hover{background:var(--tint);color:var(--ink)}
+.vw-tools{display:flex;align-items:center;gap:.55rem;padding:.65rem 1.25rem;border-bottom:1.5px solid var(--line);flex-wrap:wrap}
+.vw-body{overflow:auto;padding:1.1rem 1.25rem 1.3rem;flex:1;min-height:0}
+.seg{display:inline-flex;border:1.5px solid var(--line);border-radius:.6rem;overflow:hidden}
+.seg button{padding:.38rem .8rem;font:600 .88rem var(--f-ui);color:var(--mut)}
+.seg button[aria-pressed=true]{background:var(--azt);color:var(--az)}
+.pg{display:inline-flex;align-items:center;gap:.45rem;font:600 .92rem var(--f-ui)}
+.pg button{width:2.05rem;height:2.05rem;border-radius:.5rem;display:grid;place-items:center;border:1.5px solid var(--line)}
+.pg button:hover:not(:disabled){border-color:var(--az);color:var(--az)}
+.pg button:disabled{opacity:.35;cursor:default}
+.tools-r{margin-left:auto;display:flex;gap:.5rem}
+.paper{position:relative;margin:0 auto;width:100%;max-width:35rem;aspect-ratio:1/1.414;background:#FBF9F3;border:1px solid #E4DED0;box-shadow:0 1rem 2rem -1.2rem rgba(20,33,61,.45);padding:9% 9% 8%;font:400 .8rem/1.6 var(--f-type);color:#262626;transform:rotate(-.3deg);overflow:hidden}
+.paper::before{content:"";position:absolute;inset:0;background:radial-gradient(circle at 14% 20%,rgba(120,100,60,.08),transparent 42%),radial-gradient(circle at 82% 72%,rgba(120,100,60,.07),transparent 46%),repeating-linear-gradient(0deg,rgba(0,0,0,.012) 0 2px,transparent 2px 4px);pointer-events:none}
+.paper .fls{position:absolute;right:7%;top:3.6%;font-size:.7rem;color:#555}
+.paper .cab{text-align:center;font-weight:700;letter-spacing:.03em;line-height:1.4;font-size:.76rem}
+.paper h4{text-align:center;font:700 .86rem/1.4 var(--f-type);margin:1.2rem 0 1rem;text-decoration:underline}
+.paper p{text-align:justify;margin-bottom:.75rem}
+.paper p.rr{text-align:right;margin-top:1rem}
+.paper mark,.ocr mark{background:rgba(255,221,0,.6);padding:0 .08em;-webkit-box-decoration-break:clone;box-decoration-break:clone}
+.paper .sig{display:flex;justify-content:space-around;margin-top:2.2rem;text-align:center;font-size:.68rem}
+.paper .sig div{width:40%;border-top:1px solid #444;padding-top:.3rem;position:relative}
+.paper .sig svg{position:absolute;left:10%;bottom:100%;width:80%;height:1.9rem}
+.paper .stamp{position:absolute;right:10%;bottom:11%;transform:rotate(-12deg);border:2px solid rgba(31,68,148,.55);color:rgba(31,68,148,.62);font:700 .62rem/1.3 var(--f-num);letter-spacing:.08em;padding:.35rem .65rem;border-radius:.3rem;text-align:center}
+.ocr-hd{display:flex;gap:.55rem;align-items:flex-start;font-size:.9rem;color:var(--mut);margin-bottom:.9rem;line-height:1.4}
+.ocr{font-size:1.02rem;line-height:1.65;background:var(--tint);border-radius:.8rem;padding:1rem 1.15rem}
+.ocr p+p{margin-top:.7rem}
+.lc{text-decoration:underline dotted #C77700 2px;text-underline-offset:3px;cursor:help}
+.sum{background:var(--amt);border:1.5px solid var(--am);border-radius:1rem;padding:.95rem 1.15rem;margin-bottom:1rem}
+.sum .h{display:flex;align-items:center;gap:.5rem;font:700 1rem var(--f-ui)}
+.sum .h small{font:600 .74rem var(--f-num);letter-spacing:.1em;text-transform:uppercase;color:var(--amd);margin-left:auto}
+.sum ul{margin:.55rem 0 0 1.1rem;display:grid;gap:.35rem;font-size:.98rem;line-height:1.45}
+.sum button{color:var(--az);font:600 .86rem var(--f-mono);margin-right:.35rem}
+.sum button:hover{text-decoration:underline}
+dl.meta{display:grid;grid-template-columns:auto 1fr;gap:.45rem 1.1rem;margin-top:1.2rem;font-size:.92rem;border-top:1.5px solid var(--line);padding-top:1rem;line-height:1.4}
+dl.meta dt{color:var(--mut)}
+dl.meta dd{font-weight:600;min-width:0}
+.hash{display:block;font:500 .8rem/1.4 var(--f-mono);color:var(--ink);overflow-wrap:anywhere;font-weight:400}
+.okk{color:var(--vdd);font-weight:700}
+.hrow{display:flex;align-items:center;gap:.6rem;margin-top:.35rem;flex-wrap:wrap}
+
+/* vídeo */
+.player{position:relative;aspect-ratio:16/9;width:min(100%,calc(37vh * 16 / 9));margin:0 auto;border-radius:.9rem;overflow:hidden;background:#3B4A66}
+.scene{position:absolute;inset:0;width:100%;height:100%;display:block}
+.ps circle,.ps rect{fill:#AEBBD3;transition:fill .3s,stroke .3s}
+.ps.on circle{stroke:#FFDD00;stroke-width:4}
+.ps.on circle,.ps.on rect{fill:#CBD5E8}
+.ps .sw{fill:none;stroke:#FFDD00;stroke-width:3;stroke-linecap:round;opacity:0;transition:opacity .3s}
+.ps.on .sw{opacity:1;animation:sw 1s ease-in-out infinite}
+@keyframes sw{50%{opacity:.3}}
+.osd{position:absolute;top:.7rem;font:600 .78rem/1 var(--f-num);letter-spacing:.08em;color:#fff;background:rgba(0,0,0,.38);padding:.32rem .55rem;border-radius:.35rem}
+.osd.l{left:.8rem} .osd.r{right:.8rem;font-family:var(--f-mono);letter-spacing:0}
+.cap{position:absolute;left:50%;bottom:.85rem;transform:translateX(-50%);width:max-content;max-width:90%;background:rgba(10,16,30,.8);color:#fff;font:500 1.02rem/1.4 var(--f-ui);padding:.42rem .8rem;border-radius:.4rem;text-align:center;opacity:0;transition:opacity .25s}
+.cap.on{opacity:1}
+.cap b{color:var(--am);font-weight:600;margin-right:.3rem}
+.big{position:absolute;left:50%;top:44%;transform:translate(-50%,-50%);width:4.4rem;height:4.4rem;border-radius:50%;background:rgba(255,255,255,.94);display:grid;place-items:center;color:var(--az);font-size:1.7rem;box-shadow:0 .8rem 2rem -1rem rgba(0,0,0,.6);transition:opacity .25s,transform .25s}
+.big .ic{margin-left:.2rem}
+.player.playing .big{opacity:0;transform:translate(-50%,-50%) scale(.8);pointer-events:none}
+.ctrl{display:flex;align-items:center;gap:.8rem;margin-top:.75rem}
+.pp{width:2.7rem;height:2.7rem;border-radius:50%;background:var(--az);color:#fff;display:grid;place-items:center;font-size:1.05rem;flex:none}
+.pp:hover{background:var(--az2)}
+.ctrl time{font:500 .9rem var(--f-mono);white-space:nowrap}
+.bar{position:relative;flex:1;height:.6rem;border-radius:999px;background:#E3E9F3;cursor:pointer}
+.bar>i{position:absolute;left:0;top:0;bottom:0;border-radius:999px;background:var(--az)}
+.bar u{position:absolute;top:-.35rem;width:.34rem;height:1.3rem;border-radius:.15rem;background:var(--am);transform:translateX(-50%);box-shadow:0 0 0 1.5px #fff;cursor:pointer}
+.bar>b{position:absolute;top:50%;width:1.05rem;height:1.05rem;margin:-.525rem 0 0 -.525rem;border-radius:50%;background:#fff;border:3px solid var(--az);pointer-events:none}
+.spd{font:700 .85rem var(--f-num);border:1.5px solid var(--line);border-radius:.5rem;padding:.32rem .55rem;min-width:2.6rem}
+.trs{margin-top:1rem;border:1.5px solid var(--line);border-radius:.9rem;max-height:15.5rem;overflow:auto;position:relative}
+.tr{display:grid;grid-template-columns:auto 1fr;gap:.9rem;padding:.6rem .9rem;border-left:4px solid transparent;width:100%}
+.tr+.tr{border-top:1px solid var(--line)}
+.tr:hover{background:var(--tint)}
+.tr.act{background:var(--amt);border-left-color:var(--am)}
+.tr time{font:500 .85rem/1.55 var(--f-mono);color:var(--az)}
+.tr .sp{font:700 .92rem var(--f-ui);display:block}
+.tr .sp small{font:400 .8rem var(--f-ui);color:var(--mut);margin-left:.4rem}
+.tr .tx{font-size:1rem;line-height:1.45;display:block}
+.tr mark{background:var(--aml);padding:0 .08em}
+.note2{display:flex;gap:.5rem;align-items:flex-start;margin-top:.8rem;font-size:.88rem;color:var(--mut);line-height:1.4}
+.note2 .ic{margin-top:.15rem;color:var(--az)}
+
+/* ---------- acervo e auditoria ---------- */
+.vh h2{font:700 2rem/1.15 var(--f-disp);letter-spacing:-.01em}
+.vh p{color:var(--mut);font-size:1.02rem;margin-top:.4rem;max-width:64rem;line-height:1.45}
+.kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1rem;margin-top:1.25rem}
+.kpi{background:#fff;border:1.5px solid var(--line);border-radius:1.1rem;padding:1.05rem 1.25rem}
+.kpi b{display:block;font:700 2.3rem/1 var(--f-num);color:var(--az)}
+.kpi span{display:block;margin-top:.45rem;font-size:.95rem;color:var(--mut);line-height:1.35}
+.kpi.warn b{color:var(--rd)}
+.kpi.good b{color:var(--vdd)}
+.tbw{overflow:auto;margin-top:1.2rem;border:1.5px solid var(--line);border-radius:1.1rem;background:#fff}
+table.tb{width:100%;border-collapse:collapse;font-size:.95rem}
+.tb th{text-align:left;font:600 .78rem var(--f-num);letter-spacing:.12em;text-transform:uppercase;color:var(--mut);background:#FAFBFD;padding:.8rem 1rem;border-bottom:1.5px solid var(--line);white-space:nowrap}
+.tb td{padding:.72rem 1rem;border-bottom:1px solid var(--line);vertical-align:middle}
+.tb tr:last-child td{border-bottom:0}
+.tb td.ti b{display:block;font:700 1rem/1.3 var(--f-disp)}
+.tb td.ti span{font-size:.85rem;color:var(--mut)}
+.tb td.nw{white-space:nowrap}
+.tb tr.new td{animation:flash 2.4s ease-out}
+@keyframes flash{0%,30%{background:var(--aml)}100%{background:transparent}}
+.steps{display:flex;flex-wrap:wrap;gap:.35rem}
+.st{display:inline-flex;align-items:center;gap:.3rem;font:600 .78rem var(--f-ui);padding:.24rem .58rem;border-radius:999px;background:var(--vdt);color:var(--vdd);white-space:nowrap}
+.st .ic{stroke-width:3}
+.st.wait{background:var(--aml);color:var(--amd)}
+.st.bad{background:var(--rdt);color:var(--rd)}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:1.2rem;margin-top:1.3rem}
+.grid2 h3{font:700 1.2rem/1.3 var(--f-disp);display:flex;align-items:center;gap:.55rem}
+.grid2 .sub{font-size:.92rem;color:var(--mut);margin-top:.3rem;line-height:1.4}
+.rv{display:grid;gap:.7rem;margin-top:.9rem}
+.rv-i{border:1.5px solid var(--line);border-radius:.9rem;padding:.8rem 1rem;display:grid;gap:.5rem}
+.rv-i.done{background:var(--vdt);border-color:#CDE8C4}
+.rv-i .f{display:grid;grid-template-columns:auto 1fr;gap:.25rem .9rem;font-size:.92rem}
+.rv-i .f span{color:var(--mut)}
+.rv-i .f b{font-weight:600}
+.rv-i .f b[contenteditable=true]{outline:1.5px dashed var(--az);border-radius:.3rem;padding:0 .25rem;background:#fff}
+.sg{font:600 .66rem var(--f-num);letter-spacing:.08em;text-transform:uppercase;color:var(--amd);background:var(--aml);padding:.1rem .38rem;border-radius:.3rem;margin-left:.35rem;vertical-align:.1em}
+.rv-i .acts{display:flex;gap:.5rem;align-items:center;flex-wrap:wrap}
+.flow{display:grid;gap:.7rem;margin-top:.9rem}
+.flow-i{border:1.5px solid var(--line);border-radius:.9rem;padding:.8rem 1rem}
+.flow-i b{font:700 1rem var(--f-disp)}
+.flow-i .steps{margin-top:.5rem}
+.flow-i p{font-size:.88rem;color:var(--mut);margin-top:.45rem}
+
+/* ---------- avisos, demonstração e janela "Sobre" ---------- */
+footer{padding:.9rem 2rem 1.3rem;text-align:center;font-size:.88rem;color:var(--mut)}
+.toast{position:fixed;left:50%;bottom:2rem;transform:translate(-50%,1rem);background:var(--ink);color:#fff;padding:.75rem 1.2rem;border-radius:.8rem;font-size:1rem;opacity:0;transition:opacity .35s,transform .35s var(--ease);z-index:90;display:flex;gap:.6rem;align-items:center;pointer-events:none;max-width:90vw}
+.toast.on{opacity:1;transform:translate(-50%,0)}
+.toast .ic{color:var(--am)}
+.ring{position:fixed;z-index:65;border:3px solid var(--am);border-radius:1.2rem;box-shadow:0 0 0 9999px rgba(20,33,61,.22);pointer-events:none;transition:left .45s var(--ease),top .45s var(--ease),width .45s var(--ease),height .45s var(--ease),opacity .3s;opacity:0}
+.ring.on{opacity:1}
+.bub{position:fixed;z-index:70;width:min(27rem,90vw);background:var(--az);color:#fff;border-radius:1rem;padding:1rem 1.15rem;box-shadow:0 1.2rem 3rem -1rem rgba(20,33,61,.6);font:500 1.08rem/1.45 var(--f-ui);opacity:0;transform:translateY(.5rem);transition:opacity .35s,transform .35s var(--ease),left .45s var(--ease),top .45s var(--ease);pointer-events:none}
+.bub.on{opacity:1;transform:none;pointer-events:auto}
+.bub small{display:block;font:600 .76rem var(--f-num);letter-spacing:.14em;text-transform:uppercase;color:var(--am);margin-bottom:.35rem}
+.bub .stop{margin-top:.75rem;font:600 .86rem var(--f-ui);color:#fff;border:1.5px solid rgba(255,255,255,.5);border-radius:.5rem;padding:.3rem .75rem}
+.bub .stop:hover{background:rgba(255,255,255,.12)}
+.modal{position:fixed;inset:0;background:rgba(20,33,61,.45);display:grid;place-items:center;z-index:80;padding:2rem}
+.modal .box{background:#fff;border-radius:1.3rem;max-width:54rem;width:100%;max-height:88vh;overflow:auto;padding:1.8rem 2rem;position:relative}
+.modal h2{font:700 1.6rem/1.2 var(--f-disp);padding-right:3rem}
+.modal h3{font:700 1.08rem var(--f-ui);margin-top:1.2rem;display:flex;gap:.5rem;align-items:center}
+.modal h3 .ic{color:var(--az)}
+.modal p,.modal li{font-size:1rem;line-height:1.55}
+.modal p{margin-top:.6rem;color:var(--mut)}
+.modal ul{margin:.5rem 0 0 1.2rem;display:grid;gap:.3rem}
+.modal .x{position:absolute;right:1rem;top:1rem}
+kbd{font:600 .82rem var(--f-mono);border:1.5px solid var(--line);border-bottom-width:3px;border-radius:.4rem;padding:.05rem .4rem;background:#fff}
+
+@media (max-width:1100px){
+  .res.open{grid-template-columns:minmax(0,1fr)}
+  .res.open .vw{position:fixed;inset:1rem;max-height:none;z-index:50;box-shadow:0 2rem 4rem -1rem rgba(20,33,61,.55)}
+  .sug{grid-template-columns:1fr 1fr}
+  .kpis{grid-template-columns:1fr 1fr}
+  .grid2,.how3{grid-template-columns:1fr}
+  .filt .note{margin-left:0}
+}
+@media (max-width:640px){
+  .sug{grid-template-columns:1fr}
+  .strip{padding:0 1rem} header.hd,main{padding-left:1rem;padding-right:1rem}
+}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<svg class="sprite" aria-hidden="true"><defs>
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></symbol>
+  <symbol id="i-doc" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h8M8 9h2"/></symbol>
+  <symbol id="i-video" viewBox="0 0 24 24"><rect x="2" y="6" width="14" height="12" rx="2"/><path d="m22 8-6 4 6 4z"/></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24"><path d="M7 4.5v15l12.5-7.5z" style="fill:currentColor;stroke:none"/></symbol>
+  <symbol id="i-pause" viewBox="0 0 24 24"><rect x="6" y="4.5" width="4" height="15" rx="1" style="fill:currentColor;stroke:none"/><rect x="14" y="4.5" width="4" height="15" rx="1" style="fill:currentColor;stroke:none"/></symbol>
+  <symbol id="i-lock" viewBox="0 0 24 24"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></symbol>
+  <symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></symbol>
+  <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></symbol>
+  <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 16v-4M12 8h.01"/></symbol>
+  <symbol id="i-copy" viewBox="0 0 24 24"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></symbol>
+  <symbol id="i-spark" viewBox="0 0 24 24"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/></symbol>
+  <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></symbol>
+  <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+  <symbol id="i-alert" viewBox="0 0 24 24"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4M12 17h.01"/></symbol>
+  <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></symbol>
+  <symbol id="i-list" viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></symbol>
+  <symbol id="i-left" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></symbol>
+  <symbol id="i-right" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></symbol>
+  <symbol id="i-disc" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2.5"/></symbol>
+  <symbol id="i-hash" viewBox="0 0 24 24"><path d="M4 9h16M4 15h16M10 3 8 21M16 3l-2 18"/></symbol>
+  <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></symbol>
+  <symbol id="i-edit" viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></symbol>
+</defs></svg>
+
+<div class="strip"><span>Prefeitura Municipal de Porto Velho</span><i>·</i><span>SEMEC</span><i>·</i><span>DGEO</span><span class="demo"><b></b>Protótipo · dados fictícios</span></div>
+<header class="hd">
+  <button class="logo" id="home" title="Início"><span class="trib"><i></i><i></i><i></i></span><span><b>Memória Viva</b><small>Acervo Digital e Busca Inteligente</small></span></button>
+  <nav class="tabs" role="tablist" aria-label="Seções">
+    <button role="tab" data-v="buscar" aria-selected="true"><svg class="ic"><use href="#i-search"/></svg>Buscar</button>
+    <button role="tab" data-v="acervo" aria-selected="false"><svg class="ic"><use href="#i-folder"/></svg>Acervo</button>
+    <button role="tab" data-v="auditoria" aria-selected="false"><svg class="ic"><use href="#i-list"/></svg>Auditoria<span class="cnt" id="audn" hidden>0</span></button>
+  </nav>
+  <div class="hd-r">
+    <label class="perfil"><span>Perfil de acesso</span>
+      <select class="sel" id="perfil" title="Perfil de acesso (troca livre só nesta demonstração)">
+        <option value="publico">Servidor de outro setor · Público</option>
+        <option value="restrito" selected>Servidor do DGEO · Restrito</option>
+        <option value="sigiloso">Servidor credenciado · Sigiloso</option>
+      </select></label>
+    <button class="btn" id="btnDemo"><svg class="ic"><use href="#i-play"/></svg><span>Demonstração</span></button>
+    <button class="btn" id="btnSobre"><svg class="ic"><use href="#i-info"/></svg>Sobre</button>
+  </div>
+</header>
+
+<main>
+  <section id="v-buscar">
+    <form class="sbar" id="form" autocomplete="off" role="search">
+      <svg class="ic"><use href="#i-search"/></svg>
+      <input id="q" type="search" placeholder="Pergunte ao acervo. Ex.: quando foi aprovada a nova base cartográfica da Zona Leste?" aria-label="Pergunta ao acervo">
+      <button class="go" type="submit">Buscar</button>
+    </form>
+    <div class="filt">
+      <span class="lbl">Tipo</span>
+      <button class="chip" data-tipo="todas" aria-pressed="true">Todas</button>
+      <button class="chip" data-tipo="doc" aria-pressed="false">Documentos</button>
+      <button class="chip" data-tipo="video" aria-pressed="false">Gravações</button>
+      <span class="sep"></span>
+      <label class="lbl" for="periodo">Período</label>
+      <select class="sel" id="periodo">
+        <option value="todos">Qualquer data</option>
+        <option value="ate2015">Até 2015</option>
+        <option value="2016a2020">2016 a 2020</option>
+        <option value="2021">2021 em diante</option>
+      </select>
+      <span class="note"><svg class="ic"><use href="#i-lock"/></svg><span id="pnote"></span></span>
+    </div>
+    <div id="out"></div>
+  </section>
+  <section id="v-acervo" hidden></section>
+  <section id="v-auditoria" hidden></section>
+</main>
+
+<footer>Protótipo navegável do Memória Viva · documentos, gravações, cargos e números fictícios, apenas para demonstração · Prêmio Inova Estágio PVH 2026</footer>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<div class="ring" id="ring"></div>
+<div class="bub" id="bub" role="status" aria-live="polite"></div>
+
+<div class="modal" id="sobre" hidden>
+  <div class="box" role="dialog" aria-modal="true" aria-labelledby="sobreT">
+    <button class="x" id="sobreX" aria-label="Fechar"><svg class="ic"><use href="#i-x"/></svg></button>
+    <h2 id="sobreT">Sobre este protótipo</h2>
+    <p>Este é o protótipo navegável do Memória Viva citado no projeto (Figura 2). Ele mostra como o servidor vai usar a plataforma. Os dados são fictícios.</p>
+    <h3><svg class="ic"><use href="#i-eye"/></svg>O que ele demonstra</h3>
+    <ul>
+      <li>Pergunta em linguagem natural e resposta com a fonte: a página do PDF ou o minuto da gravação.</li>
+      <li>Busca por palavras, para nomes, números e datas (experimente <b>DVD 112</b> ou <b>14/03/2019</b>), e por significado.</li>
+      <li>Aviso de “não encontrei” quando a informação não está no acervo, em vez de uma resposta inventada.</li>
+      <li>Níveis de acesso do SEI (público, restrito e sigiloso) aplicados também à busca: troque o perfil e repita a pergunta.</li>
+      <li>Resumos identificados como automáticos; transcrição com falantes e trechos de baixa confiança sinalizados.</li>
+      <li>Registro de auditoria de cada consulta e conferência de integridade dos arquivos (SHA-256).</li>
+    </ul>
+    <h3><svg class="ic"><use href="#i-alert"/></svg>O que é simulado</h3>
+    <ul>
+      <li>Documentos, gravações, cargos, números e datas são fictícios.</li>
+      <li>As respostas foram escritas antes, para um pequeno conjunto de perguntas de exemplo; a busca reconhece variações dessas perguntas. Fora delas, o protótipo responde que não encontrou.</li>
+      <li>Na plataforma, o OCR (Tesseract e OCRmyPDF), a transcrição (Whisper), a busca e o modelo de linguagem rodam no servidor interno da Prefeitura. A ligação com o acervo real ocorre nas Etapas 3 e 4 do cronograma.</li>
+      <li>Aqui a resposta aparece na hora. No servidor, que não tem placa de vídeo, redigir a resposta leva mais tempo; o tempo real será medido no piloto.</li>
+      <li>O código de integridade é calculado neste navegador sobre o texto de demonstração de cada item.</li>
+    </ul>
+    <h3><svg class="ic"><use href="#i-info"/></svg>Atalhos</h3>
+    <p><kbd>/</kbd> vai para a busca · <kbd>D</kbd> inicia ou para a demonstração automática · <kbd>Espaço</kbd> reproduz ou pausa a gravação aberta · <kbd>Esc</kbd> fecha</p>
+  </div>
+</div>
+
+<noscript><p style="padding:2rem;font-size:1.2rem">Este protótipo precisa de JavaScript ativado.</p></noscript>
+
+<script>
+'use strict';
+/* ============================================================
+   Memória Viva · protótipo navegável (dados fictícios)
+   Tudo roda neste arquivo, sem internet e sem servidor.
+   ============================================================ */
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const RM = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const norm = s => String(s).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[º°ª]/g, ' ').replace(/[^a-z0-9\/]+/g, ' ').trim().replace(/\s+/g, ' ');
+const hms = s => { s = Math.max(0, Math.floor(s)); return [s / 3600 | 0, (s % 3600) / 60 | 0, s % 60].map(v => String(v).padStart(2, '0')).join(':'); };
+const dataBR = iso => iso.split('-').reverse().join('/');
+const icon = (id, cls = '') => `<svg class="ic ${cls}" aria-hidden="true"><use href="#${id}"/></svg>`;
+const plural = (n, um, varios) => `${n} ${n === 1 ? um : varios}`;
+
+const PERFIS = {
+  publico: { nome: 'Servidor de outro setor', nivel: 'Público', ve: ['publico'], user: 'servidor.outrosetor' },
+  restrito: { nome: 'Servidor do DGEO', nivel: 'Restrito', ve: ['publico', 'restrito'], user: 'servidor.dgeo' },
+  sigiloso: { nome: 'Servidor credenciado', nivel: 'Sigiloso', ve: ['publico', 'restrito', 'sigiloso'], user: 'servidor.credenciado' },
+};
+const NIVEL = { publico: { n: 'Público', ic: 'i-globe' }, restrito: { n: 'Restrito', ic: 'i-lock' }, sigiloso: { n: 'Sigiloso', ic: 'i-shield' } };
+const lv = n => `<span class="lv ${n}">${icon(NIVEL[n].ic)}${NIVEL[n].n}</span>`;
+
+/* ---------- acervo fictício ---------- */
+const CAB = ['PREFEITURA DO MUNICÍPIO DE PORTO VELHO', 'DEPARTAMENTO DE GEOPROCESSAMENTO – DGEO'];
+const ITENS = [
+  { id: 'ata0719', tipo: 'doc', especie: 'Ata', titulo: 'Ata da Reunião Técnica nº 07/2019', data: '2019-03-14', nivel: 'restrito', num: [7, 2019], ocr: 97,
+    paginas: [
+      [{ h: 'ATA DA REUNIÃO TÉCNICA Nº 07/2019' },
+       { p: 'Aos quatorze dias do mês de março de dois mil e dezenove, às nove horas, na sala de reuniões do Departamento de Geoprocessamento, reuniram-se o Diretor do Departamento, a equipe técnica de geoprocessamento e a equipe de cadastro, para tratar da atualização da base cartográfica da Zona Leste. A reunião foi gravada em vídeo (DVD nº 112).' },
+       { p: 'PAUTA: 1. Apresentação dos levantamentos de campo da Zona Leste; 2. Conferência das folhas cartográficas; 3. Deliberação sobre a nova base; 4. Encaminhamentos.' }],
+      [{ p: '1. APRESENTAÇÃO DOS LEVANTAMENTOS. A equipe técnica apresentou os levantamentos de campo realizados entre novembro de 2018 e fevereiro de 2019, apoiados em pontos de controle no sistema SIRGAS 2000, que cobriram as áreas de expansão urbana da Zona Leste.' },
+       { p: '2. CONFERÊNCIA DAS FOLHAS. Foram conferidas as dezoito folhas na escala 1:2.000. Duas folhas apresentaram divergências de ~~arruamento~~ e foram corrigidas em campo pela equipe técnica.' }],
+      [{ p: '3. DELIBERAÇÃO. Após a conferência, FICA APROVADA a nova base cartográfica da Zona Leste, elaborada a partir dos levantamentos de campo conferidos pela equipe técnica. A entrega dos mapas atualizados às unidades da Prefeitura fica prevista para 90 (noventa) dias a contar desta data.' }],
+      [{ p: '4. ENCAMINHAMENTOS. a) atualizar as camadas de lotes e logradouros do Sistema Cartográfico Municipal; b) comunicar a atualização ao Departamento de Cadastros Fiscais; c) disponibilizar os mapas no repositório interno do Departamento.' }],
+      [{ p: 'Nada mais havendo a tratar, o Diretor encerrou a reunião, e eu, servidor designado, lavrei a presente ata, que vai assinada pelos presentes.' },
+       { r: 'Porto Velho, 14 de março de 2019.' },
+       { sig: ['Diretor do DGEO', 'Servidor designado'] },
+       { stamp: ['DGEO', 'CONFERE COM', 'O ORIGINAL'] }]],
+    resumo: [{ x: 'Pauta: atualização da base cartográfica da Zona Leste.', p: 1 }, { x: 'Levantamentos de campo de novembro de 2018 a fevereiro de 2019; 18 folhas conferidas e 2 corrigidas.', p: 2 }, { x: 'Decisão: nova base aprovada, com entrega dos mapas em 90 dias.', p: 3 }, { x: 'Encaminhamentos: atualizar as camadas de lotes e logradouros e avisar o cadastro fiscal.', p: 4 }] },
+
+  { id: 'memo1815', tipo: 'doc', especie: 'Memorando circular', titulo: 'Memorando Circular nº 018/2015: sistema de referência', data: '2015-08-03', nivel: 'publico', num: [18, 2015], ocr: 98,
+    paginas: [
+      [{ h: 'MEMORANDO CIRCULAR Nº 018/2015' },
+       { r: 'Porto Velho, 3 de agosto de 2015.' },
+       { p: 'Às unidades técnicas e às empresas contratadas.' },
+       { p: 'Assunto: padronização do sistema geodésico de referência.' },
+       { p: 'A partir de 1º de setembro de 2015, todos os levantamentos topográficos, cartográficos e geodésicos executados ou contratados pelo Município deverão adotar o Sistema de Referência Geocêntrico para as Américas (SIRGAS 2000), em substituição ao SAD 69 e ao Córrego Alegre, conforme a Resolução do Presidente do IBGE nº 1/2005.' }],
+      [{ p: 'Os arquivos entregues deverão informar o sistema de referência e a projeção UTM, fuso 20 Sul, além da data e do responsável técnico pelo levantamento.' },
+       { p: 'Levantamentos em outro sistema serão devolvidos para conversão.' },
+       { sig: ['Diretor do DGEO'] }]],
+    resumo: [{ x: 'Desde 1º/09/2015, os levantamentos do Município devem usar o SIRGAS 2000.', p: 1 }, { x: 'Os arquivos devem informar o sistema de referência e a projeção UTM, fuso 20 Sul.', p: 2 }] },
+
+  { id: 'rel0317', tipo: 'doc', especie: 'Relatório técnico', titulo: 'Relatório Técnico nº 03/2017: recebimento das ortofotos', data: '2017-11-22', nivel: 'restrito', num: [3, 2017], ocr: 96,
+    paginas: [
+      [{ h: 'RELATÓRIO TÉCNICO Nº 03/2017' },
+       { p: 'Objeto: conferência das ortofotos da área urbana entregues pela empresa contratada para o aerolevantamento.' },
+       { p: 'Equipe: técnicos de geoprocessamento do DGEO.' },
+       { p: '1. MÉTODO. As folhas foram conferidas uma a uma quanto à cobertura, à nitidez e à presença de nuvens.' }],
+      [{ p: '2. RESULTADOS. As ortofotos foram entregues com resolução espacial (GSD) de 10 cm e cobrem toda a área urbana prevista no contrato. Seis folhas apresentaram cobertura de nuvens acima do limite e foram devolvidas para novo voo.' }],
+      [{ p: '3. CONFERÊNCIA DE PRECISÃO. Foram medidos 40 pontos de checagem em campo; o erro posicional ficou dentro da tolerância contratada.' }],
+      [{ p: '4. CONCLUSÃO. Recomenda-se o recebimento definitivo após a reentrega das seis folhas.' },
+       { r: 'Porto Velho, 22 de novembro de 2017.' },
+       { sig: ['Técnico de geoprocessamento', 'Diretor do DGEO'] }]],
+    resumo: [{ x: 'Ortofotos urbanas com resolução de 10 cm, cobrindo toda a área prevista.', p: 2 }, { x: 'Seis folhas com nuvens foram devolvidas para novo voo.', p: 2 }, { x: 'Precisão dentro da tolerância em 40 pontos de checagem.', p: 3 }, { x: 'Recebimento definitivo após a reentrega.', p: 4 }] },
+
+  { id: 'of4521', tipo: 'doc', especie: 'Ofício', titulo: 'Ofício nº 45/2021: camada de escolas para a SEMED', data: '2021-06-09', nivel: 'publico', num: [45, 2021], ocr: 99,
+    paginas: [
+      [{ h: 'OFÍCIO Nº 45/2021/DGEO' },
+       { r: 'Porto Velho, 9 de junho de 2021.' },
+       { p: 'À Secretaria Municipal de Educação (SEMED).' },
+       { p: 'Assunto: envio da camada de unidades escolares.' },
+       { p: 'Encaminhamos a camada vetorial com a localização das unidades escolares municipais, georreferenciadas em SIRGAS 2000, para apoio ao planejamento do transporte escolar. A camada foi conferida em visitas de campo e será atualizada sempre que houver nova unidade.' },
+       { sig: ['Diretor do DGEO'] }]],
+    resumo: [{ x: 'Envio à SEMED da camada de unidades escolares, em SIRGAS 2000, para o planejamento do transporte escolar.', p: 1 }] },
+
+  { id: 'laudo0922', tipo: 'doc', especie: 'Laudo técnico', titulo: 'Laudo Técnico nº 09/2022: levantamento para ação de demarcação', data: '2022-10-04', nivel: 'sigiloso', num: [9, 2022], ocr: 97,
+    paginas: [
+      [{ h: 'LAUDO TÉCNICO Nº 09/2022' },
+       { p: 'Documento sigiloso: processo em segredo de justiça.' },
+       { p: 'Objeto: levantamento topográfico solicitado para instruir ação judicial de demarcação de área.' }],
+      [{ p: 'RESULTADO. A área levantada, delimitada pelos vértices V1 a V8, totaliza 2,47 ha (dois hectares e quarenta e sete ares), com perímetro de 642,30 m, no sistema SIRGAS 2000, projeção UTM, fuso 20 Sul.' }],
+      [{ p: 'As coordenadas dos vértices constam da planilha anexa.' },
+       { r: 'Porto Velho, 4 de outubro de 2022.' },
+       { sig: ['Técnico de geoprocessamento'] }]],
+    resumo: [{ x: 'Área levantada de 2,47 ha, com perímetro de 642,30 m (vértices V1 a V8).', p: 2 }] },
+
+  { id: 'dvd112', tipo: 'video', especie: 'Gravação de reunião', titulo: 'Gravação da reunião de 14/03/2019', data: '2019-03-14', nivel: 'restrito', dvd: 'DVD 112', dur: 5380,
+    falantes: { F1: 'Diretor do DGEO', F2: 'Técnico de geoprocessamento', F3: 'Analista de cadastro' },
+    falas: [
+      { t: 190, f: 'F1', x: 'Bom dia a todos. A pauta de hoje é a base cartográfica da Zona Leste.' },
+      { t: 302, f: 'F2', x: 'Os levantamentos de campo foram feitos entre novembro e fevereiro.' },
+      { t: 1124, f: 'F2', x: 'São dezoito folhas na escala de um para dois mil.' },
+      { t: 1880, f: 'F3', x: 'Duas folhas tinham divergência no ~~arruamento~~, e a equipe já corrigiu em campo.' },
+      { t: 2512, f: 'F2', x: 'Os levantamentos de campo da Zona Leste já foram conferidos.' },
+      { t: 2537, f: 'F1', x: 'Então fica aprovada a nova base cartográfica da Zona Leste, com entrega em 90 dias.' },
+      { t: 2550, f: 'F3', x: 'Certo. Atualizamos as camadas de lotes e logradouros em seguida.' },
+      { t: 2585, f: 'F1', x: 'E vamos comunicar o Departamento de Cadastros Fiscais.' },
+      { t: 4360, f: 'F2', x: 'Os mapas ficam no repositório interno assim que forem gerados.' },
+      { t: 5345, f: 'F1', x: 'Obrigado a todos. Está encerrada a reunião.' }],
+    resumo: [{ x: 'Abertura: pauta da base cartográfica da Zona Leste.', t: 190 }, { x: 'Conferência das 18 folhas; 2 corrigidas em campo.', t: 1124 }, { x: 'Decisão: nova base aprovada, entrega em 90 dias.', t: 2537 }, { x: 'Próximos passos: camadas de lotes e logradouros; avisar o cadastro fiscal.', t: 2550 }] },
+
+  { id: 'dvd098', tipo: 'video', especie: 'Gravação de seminário', titulo: 'Seminário do Plano Diretor de Geoprocessamento', data: '2018-09-27', nivel: 'publico', dvd: 'DVD 098', dur: 7325,
+    falantes: { F1: 'Mestre de cerimônias', F2: 'Diretor do DGEO', F3: 'Técnica de geoprocessamento', F4: 'Participante' },
+    falas: [
+      { t: 150, f: 'F1', x: 'Bom dia. Vamos dar início à apresentação do Plano Diretor de Geoprocessamento.' },
+      { t: 725, f: 'F2', x: 'O plano tem três prioridades: atualizar a base cartográfica, integrar o cadastro técnico multifinalitário e abrir um portal de mapas para o cidadão.' },
+      { t: 880, f: 'F2', x: 'A base cartográfica vem primeiro, porque todo o resto depende dela.' },
+      { t: 1875, f: 'F3', x: 'O cadastro técnico multifinalitário reúne, num só lugar, os dados dos lotes, das edificações e dos logradouros.' },
+      { t: 3950, f: 'F4', x: 'O portal vai mostrar também as escolas e as unidades de saúde?' },
+      { t: 3980, f: 'F2', x: 'Sim. As camadas setoriais entram à medida que as secretarias enviarem os dados.' },
+      { t: 7290, f: 'F1', x: 'Agradecemos a presença de todos.' }],
+    resumo: [{ x: 'Três prioridades: base cartográfica, cadastro técnico multifinalitário e portal de mapas.', t: 725 }, { x: 'A base cartográfica vem primeiro.', t: 880 }, { x: 'Camadas setoriais (escolas, saúde) entram conforme as secretarias enviarem os dados.', t: 3980 }] },
+
+  { id: 'dvd087', tipo: 'video', especie: 'Gravação de reunião', titulo: 'Reunião com o Cadastro Fiscal sobre a camada de lotes', data: '2016-05-10', nivel: 'restrito', dvd: 'DVD 087', dur: 3550,
+    falantes: { F1: 'Diretor do DGEO', F2: 'Chefe do cadastro fiscal', F3: 'Técnico de geoprocessamento' },
+    falas: [
+      { t: 252, f: 'F1', x: 'A ideia é que a camada de lotes seja uma só para os dois departamentos.' },
+      { t: 1420, f: 'F2', x: 'Então fica combinado: a camada de lotes é atualizada a cada seis meses, a partir dos loteamentos aprovados.' },
+      { t: 1455, f: 'F3', x: 'E nós enviamos a lista das alterações junto com cada atualização.' },
+      { t: 2822, f: 'F1', x: 'Vamos registrar isso em ata e no próximo memorando.' },
+      { t: 3520, f: 'F2', x: 'Obrigado, pessoal.' }],
+    resumo: [{ x: 'Camada de lotes única para os dois departamentos.', t: 252 }, { x: 'Atualização a cada seis meses, a partir dos loteamentos aprovados.', t: 1420 }, { x: 'O DGEO envia a lista de alterações em cada atualização.', t: 1455 }] },
+
+  { id: 'dvd031', tipo: 'video', especie: 'Gravação de reunião', titulo: 'Gravação de reunião de 18/06/2009', data: '2009-06-18', nivel: 'restrito', dvd: 'DVD 031', ilegivel: true,
+    nota: 'Falhas de leitura em duas unidades leitoras; a recuperação com o GNU ddrescue leu 38% dos setores, sem vídeo reproduzível. Perda registrada no inventário; o disco original foi mantido.' },
+];
+const BY = Object.fromEntries(ITENS.map(i => [i.id, i]));
+
+/* ---------- perguntas que o protótipo sabe responder (respostas pré-escritas) ---------- */
+const INTENTS = [
+  { id: 'zl', q: ['Quando foi aprovada a nova base cartográfica da Zona Leste?'], min: 3.5, qw: ['quando', 'quanto', 'como'],
+    conceitos: [
+      { r: 'base cartográfica', t: ['base cartografica', 'cartografica', 'cartografico', 'cartografia', 'base', 'mapa', 'mapeamento', 'planta'], w: 2, core: 1 },
+      { r: 'Zona Leste', t: ['zona leste', 'leste'], w: 2, core: 1 },
+      { r: 'aprovação', t: ['aprovada', 'aprovado', 'aprovou', 'aprovacao', 'aprovar', 'aprovaram', 'deliberou', 'deliberacao', 'decidiu', 'decisao', 'decidida', 'decidido', 'validada', 'validado', 'validou', 'oficializada', 'oficializado'], w: 1.5 },
+      { r: 'data', t: ['quando', 'data', 'dia', 'ano', 'mes'], w: .5 },
+      { r: 'entrega', t: ['entrega', 'prazo', 'entregue', 'entregar'], w: 1 }],
+    fontes: { a: { item: 'ata0719', p: 3, hl: ['FICA APROVADA a nova base cartográfica da Zona Leste', 'A entrega dos mapas atualizados às unidades da Prefeitura fica prevista para 90 (noventa) dias'] }, b: { item: 'dvd112', t: 2537 } },
+    resp: [{ x: 'A nova base cartográfica da Zona Leste foi aprovada em **14 de março de 2019**, na reunião técnica do Departamento de Geoprocessamento.', c: ['a', 'b'] }, { x: 'A entrega dos mapas atualizados ficou prevista para 90 dias depois.', c: ['a', 'b'] }] },
+
+  { id: 'quem', q: ['Quem participou da reunião que aprovou a base da Zona Leste?'], min: 3.5, qw: ['quem'],
+    conceitos: [
+      { r: 'participantes', t: ['quem participou', 'participou', 'participaram', 'participantes', 'presentes', 'quem estava', 'estavam', 'compareceu', 'compareceram', 'presenca'], w: 2.5, core: 1, need: 1 },
+      { r: 'reunião', t: ['reuniao', 'reunioes', 'encontro'], w: .5 },
+      { r: 'a reunião da Zona Leste', t: ['zona leste', 'leste', 'base cartografica', '14/03/2019', '07/2019', 'base'], w: 1.5, need: 1 }],
+    fontes: { a: { item: 'ata0719', p: 1, hl: ['reuniram-se o Diretor do Departamento, a equipe técnica de geoprocessamento e a equipe de cadastro'] } },
+    resp: [{ x: 'Participaram da Reunião Técnica nº 07/2019 o Diretor do Departamento de Geoprocessamento, a equipe técnica de geoprocessamento e a equipe de cadastro.', c: ['a'] }] },
+
+  { id: 'sirgas', q: ['Qual sistema de referência os levantamentos topográficos devem usar?'], min: 2.5, qw: ['quando', 'como'],
+    conceitos: [
+      { r: 'sistema de referência', t: ['sistema de referencia', 'referencia', 'datum', 'sistema geodesico', 'geodesico', 'coordenada', 'projecao', 'utm', 'fuso'], w: 2, core: 1 },
+      { r: 'SIRGAS 2000', t: ['sirgas 2000', 'sirgas', 'sad 69', 'sad69', 'corrego alegre', 'wgs84', 'wgs'], w: 2.5, core: 1 },
+      { r: 'levantamentos', t: ['levantamento', 'topografico', 'topografia', 'geodesicos', 'cartograficos'], w: 1 },
+      { r: 'padronização', t: ['padrao', 'padronizacao', 'padronizar', 'norma', 'usar', 'adotar', 'deve', 'devem', 'obrigatorio', 'exigido'], w: .75 }],
+    fontes: { a: { item: 'memo1815', p: 1, hl: ['A partir de 1º de setembro de 2015, todos os levantamentos topográficos, cartográficos e geodésicos executados ou contratados pelo Município deverão adotar o Sistema de Referência Geocêntrico para as Américas (SIRGAS 2000)'] }, b: { item: 'memo1815', p: 2, hl: ['Os arquivos entregues deverão informar o sistema de referência e a projeção UTM, fuso 20 Sul'] } },
+    resp: [{ x: 'Desde 1º de setembro de 2015, os levantamentos topográficos, cartográficos e geodésicos do Município devem usar o **SIRGAS 2000**, em substituição ao SAD 69 e ao Córrego Alegre.', c: ['a'] }, { x: 'Os arquivos entregues devem informar o sistema de referência e a projeção UTM, fuso 20 Sul.', c: ['b'] }] },
+
+  { id: 'orto', q: ['Qual a resolução das ortofotos recebidas em 2017?'], min: 2.5, qw: ['quando', 'quanto', 'como'],
+    conceitos: [
+      { r: 'ortofotos', t: ['ortofoto', 'ortoimagem', 'imagem aerea', 'imagens aereas', 'foto aerea', 'fotos aereas', 'aerofoto', 'aerolevantamento', 'voo'], w: 2.5, core: 1 },
+      { r: 'resolução', t: ['resolucao', 'gsd', 'pixel', 'nitidez', 'qualidade', 'centimetro', 'cm', 'precisao'], w: 1.5 },
+      { r: 'recebimento', t: ['recebida', 'recebido', 'recebimento', 'entregue', 'nuvem'], w: 1 },
+      { r: '2017', t: ['2017'], w: .5 }],
+    fontes: { a: { item: 'rel0317', p: 2, hl: ['As ortofotos foram entregues com resolução espacial (GSD) de 10 cm e cobrem toda a área urbana prevista no contrato', 'Seis folhas apresentaram cobertura de nuvens acima do limite e foram devolvidas para novo voo'] }, b: { item: 'rel0317', p: 4, hl: ['Recomenda-se o recebimento definitivo após a reentrega das seis folhas'] } },
+    resp: [{ x: 'As ortofotos urbanas recebidas em 2017 têm resolução espacial de **10 cm** e cobrem toda a área urbana prevista no contrato.', c: ['a'] }, { x: 'Seis folhas com nuvens acima do limite foram devolvidas para novo voo, e o recebimento definitivo ficou para depois da reentrega.', c: ['a', 'b'] }] },
+
+  { id: 'escolas', q: ['Quando enviamos a camada de escolas para a Secretaria de Educação?'], min: 2.5, qw: ['quando', 'como', 'quem'],
+    conceitos: [
+      { r: 'escolas', t: ['unidades escolares', 'escola', 'escolar', 'escolare', 'semed', 'educacao', 'transporte escolar'], w: 2.5, core: 1 },
+      { r: 'camada', t: ['camada', 'mapa', 'localizacao', 'georreferenciada', 'shapefile', 'vetorial'], w: 1 },
+      { r: 'envio', t: ['enviamos', 'enviou', 'enviada', 'enviado', 'envio', 'encaminhou', 'encaminhamos', 'mandamos', 'mandou', 'compartilhou', 'repassou'], w: 1 },
+      { r: 'data', t: ['quando', 'data'], w: .5 }],
+    fontes: { a: { item: 'of4521', p: 1, hl: ['Encaminhamos a camada vetorial com a localização das unidades escolares municipais, georreferenciadas em SIRGAS 2000, para apoio ao planejamento do transporte escolar'] } },
+    resp: [{ x: 'O DGEO enviou à Secretaria Municipal de Educação, em **9 de junho de 2021**, a camada com a localização das unidades escolares municipais, georreferenciada em SIRGAS 2000, para apoiar o planejamento do transporte escolar.', c: ['a'] }] },
+
+  { id: 'pdg', q: ['Quais são as prioridades do Plano Diretor de Geoprocessamento?'], min: 2.5, qw: ['como', 'porque'],
+    conceitos: [
+      { r: 'Plano Diretor de Geoprocessamento', t: ['plano diretor de geoprocessamento', 'plano diretor', 'pdg'], w: 2.5, core: 1 },
+      { r: 'prioridades', t: ['prioridade', 'objetivo', 'meta', 'foco', 'eixo', 'proposta', 'preve', 'principal', 'principai'], w: 1.5 },
+      { r: 'geoprocessamento', t: ['geoprocessamento'], w: .5 },
+      { r: 'portal de mapas', t: ['portal de mapas', 'portal', 'cidadao'], w: 1 }],
+    fontes: { a: { item: 'dvd098', t: 725 }, b: { item: 'dvd098', t: 880 } },
+    resp: [{ x: 'O Plano Diretor de Geoprocessamento tem três prioridades: **atualizar a base cartográfica, integrar o cadastro técnico multifinalitário e abrir um portal de mapas para o cidadão**.', c: ['a'] }, { x: 'A base cartográfica vem primeiro, porque as demais dependem dela.', c: ['b'] }] },
+
+  { id: 'lotes', q: ['Com que frequência a camada de lotes é atualizada?'], min: 3, qw: ['quando', 'quanto', 'como', 'quem'],
+    conceitos: [
+      { r: 'camada de lotes', t: ['camada de lotes', 'lote', 'loteamento', 'cadastro fiscal', 'cadastros fiscais'], w: 2, core: 1 },
+      { r: 'atualização', t: ['atualizada', 'atualizado', 'atualizacao', 'atualizar', 'atualiza', 'atualizam', 'revisada', 'revisao'], w: 1.5 },
+      { r: 'frequência', t: ['frequencia', 'periodicidade', 'cada', 'quanto em quanto', 'vezes', 'prazo', 'com que'], w: 1 }],
+    fontes: { a: { item: 'dvd087', t: 1420 }, b: { item: 'dvd087', t: 1455 } },
+    resp: [{ x: 'Em reunião com o Departamento de Cadastros Fiscais, em 10 de maio de 2016, ficou combinado que a camada de lotes é atualizada **a cada seis meses**, a partir dos loteamentos aprovados.', c: ['a'] }, { x: 'O DGEO envia a lista de alterações junto com cada atualização.', c: ['b'] }] },
+
+  { id: 'laudo', q: ['Qual foi a área medida no laudo da ação de demarcação?'], min: 2.5, qw: ['quanto', 'como'],
+    conceitos: [
+      { r: 'laudo de demarcação', t: ['acao de demarcacao', 'demarcacao', 'laudo', 'acao judicial', 'processo judicial', 'pericia', 'judicial'], w: 2.5, core: 1 },
+      { r: 'área', t: ['area', 'hectare', 'ha', 'tamanho', 'medida', 'medido', 'perimetro', 'metro'], w: 1.5 },
+      { r: 'levantamento', t: ['levantamento', 'topografico', 'vertice', 'coordenada'], w: .5 }],
+    fontes: { a: { item: 'laudo0922', p: 2, hl: ['A área levantada, delimitada pelos vértices V1 a V8, totaliza 2,47 ha (dois hectares e quarenta e sete ares), com perímetro de 642,30 m'] } },
+    resp: [{ x: 'Segundo o Laudo Técnico nº 09/2022, a área levantada para a ação de demarcação totaliza **2,47 ha**, com perímetro de 642,30 m.', c: ['a'] }] },
+];
+
+const SUGESTOES = [
+  { q: 'Quando foi aprovada a nova base cartográfica da Zona Leste?', k: 'Ata + gravação', n: 'restrito', ic: 'i-video' },
+  { q: 'Quais são as prioridades do Plano Diretor de Geoprocessamento?', k: 'Gravação de seminário', n: 'publico', ic: 'i-video' },
+  { q: 'Qual sistema de referência os levantamentos topográficos devem usar?', k: 'Memorando', n: 'publico', ic: 'i-doc' },
+  { q: 'Qual a resolução das ortofotos recebidas em 2017?', k: 'Relatório técnico', n: 'restrito', ic: 'i-doc' },
+  { q: 'Com que frequência a camada de lotes é atualizada?', k: 'Gravação de reunião', n: 'restrito', ic: 'i-video' },
+  { q: 'Qual o valor do IPTU da minha casa?', k: 'Fora do acervo: veja o que acontece', out: true, ic: 'i-alert' },
+];
+
+/* ---------- estado ---------- */
+const S = { perfil: 'restrito', tipo: 'todas', periodo: 'todos', view: 'buscar', query: '', res: null, vw: null,
+  pl: { t: 0, playing: false, speed: 1, act: -2 }, seq: 0, audit: [], novos: 0, tourId: 0, touring: false, bubT: null, hash: {}, hashOk: !!(window.crypto && crypto.subtle),
+  rev: [
+    { id: 'r1', st: 'pend', edit: false, f: { 'Tipo': 'Ofício', 'Data': '12/04/2016', 'Assunto': 'Pedido de mapa de uso do solo', 'Partes': 'DGEO; Departamento de Cadastros Fiscais', 'Nível de acesso': 'Público' } },
+    { id: 'r2', st: 'pend', edit: false, f: { 'Tipo': 'Relatório técnico', 'Data': 'maio de 2018 (dia ilegível)', 'Assunto': 'Atualização de logradouros', 'Partes': 'DGEO', 'Nível de acesso': 'Restrito' } }] };
+
+const podeVer = it => PERFIS[S.perfil].ve.includes(it.nivel);
+const passaTipo = it => S.tipo === 'todas' || it.tipo === S.tipo;
+const passaPeriodo = it => { const y = +it.data.slice(0, 4); return S.periodo === 'todos' || (S.periodo === 'ate2015' && y <= 2015) || (S.periodo === '2016a2020' && y >= 2016 && y <= 2020) || (S.periodo === '2021' && y >= 2021); };
+const visivel = it => podeVer(it) && passaTipo(it) && passaPeriodo(it) && !it.ilegivel;
+const niveisTxt = () => ({ publico: 'públicos', restrito: 'públicos e restritos', sigiloso: 'públicos, restritos e sigilosos' }[S.perfil]);
+
+/* ---------- texto ---------- */
+function fmt(raw, hls = [], lc = true) {
+  let parts = [{ s: raw, m: false }];
+  for (const h of hls) {
+    if (!h) continue;
+    parts = parts.flatMap(p => { if (p.m) return [p]; const i = p.s.indexOf(h); if (i < 0) return [p]; return [{ s: p.s.slice(0, i), m: false }, { s: h, m: true }, { s: p.s.slice(i + h.length), m: false }]; });
+  }
+  return parts.map(p => {
+    const x = esc(p.s).replace(/~~(.+?)~~/g, lc ? '<span class="lc" title="Baixa confiança no reconhecimento automático: confira no original">$1</span>' : '$1').replace(/\*\*(.+?)\*\*/g, '<b>$1</b>');
+    return p.m ? `<mark>${x}</mark>` : x;
+  }).join('');
+}
+const limpo = s => s.replace(/~~/g, '');
+function passagens(it) { return it.tipo === 'doc' ? it.paginas.flatMap((pg, i) => pg.filter(b => b.p).map(b => ({ p: i + 1, x: limpo(b.p) }))) : (it.falas || []).map(f => ({ t: f.t, x: limpo(f.x) })); }
+function textoFonte(f) { const it = BY[f.item]; if (it.tipo === 'doc') return it.paginas[f.p - 1].map(b => limpo(b.p || '')).join(' '); const fl = it.falas.find(x => x.t === f.t); return fl ? limpo(fl.x) : ''; }
+function conteudo(it) { return [it.titulo, it.data, it.tipo === 'doc' ? it.paginas.map(pg => pg.map(b => b.h || b.p || b.r || (b.sig || []).join(' ') || '').join('\n')).join('\n\f\n') : (it.falas || []).map(f => hms(f.t) + ' ' + it.falantes[f.f] + ': ' + f.x).join('\n')].join('\n'); }
+
+/* ---------- busca: por palavras e por significado ---------- */
+function qword(q) { if (/\bquem\b/.test(q)) return 'quem'; if (/\bquando\b/.test(q)) return 'quando'; if (/\bonde\b/.test(q)) return 'onde'; if (/\bquant[oa]s?\b/.test(q)) return 'quanto'; if (/\bpor ?que\b|\bmotivo\b/.test(q)) return 'porque'; if (/\bcomo\b/.test(q)) return 'como'; return null; }
+function analisar(qraw) {
+  const nq = norm(qraw), q = ' ' + nq + ' ';
+  const qs = ' ' + nq.split(' ').map(w => w.length > 3 && w.endsWith('s') ? w.slice(0, -1) : w).join(' ') + ' ';
+  const has = t => { const n = ' ' + t + ' '; return q.includes(n) || qs.includes(n); };
+  const qw = qword(nq);
+  return INTENTS.map(it => {
+    const hits = []; let score = 0, core = false, falta = false;
+    for (const c of it.conceitos) {
+      const term = c.t.find(has);
+      if (term) { hits.push({ c, term }); score += c.w; if (c.core) core = true; } else if (c.need) falta = true;
+    }
+    const raw = score;
+    if (!core || falta) score = 0;
+    if (qw && !it.qw.includes(qw)) score *= .5;
+    return { it, score, raw, hits };
+  });
+}
+function montar(intent, filtro) {
+  const vis = k => { const f = intent.fontes[k]; return f && filtro(BY[f.item]); };
+  const frases = intent.resp.map(fr => ({ x: fr.x, c: fr.c.filter(vis) })).filter(fr => fr.c.length);
+  const ordem = []; frases.forEach(fr => fr.c.forEach(k => { if (!ordem.includes(k)) ordem.push(k); }));
+  return { frases, ordem };
+}
+function exatos(qraw) {
+  const ids = new Set(), terms = [];
+  let s = ' ' + qraw.toLowerCase() + ' ';
+  s = s.replace(/(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{4})/g, (m, d, mo, y) => { const iso = `${y}-${mo.padStart(2, '0')}-${d.padStart(2, '0')}`; ITENS.forEach(it => { if (it.data === iso) ids.add(it.id); }); terms.push(m); return ' '; });
+  s = s.replace(/dvd\s*(?:n[º°o.]?\s*)?0*(\d{1,4})/g, (m, n) => { ITENS.forEach(it => { if (it.dvd && +it.dvd.replace(/\D/g, '') === +n) ids.add(it.id); }); terms.push(m.trim().toUpperCase()); return ' '; });
+  s.replace(/0*(\d{1,4})\s*\/\s*(\d{4})/g, (m, n, y) => { ITENS.forEach(it => { if (it.num && it.num[0] === +n && it.num[1] === +y) ids.add(it.id); }); terms.push(m.trim()); return ' '; });
+  return { ids: [...ids], terms };
+}
+function orig(qraw, term) {
+  const ws = qraw.split(/\s+/), n = term.split(' ').length;
+  for (let i = 0; i + n <= ws.length; i++) { const cand = ws.slice(i, i + n).join(' '); const nc = norm(cand); if (nc === term || nc.replace(/s\b/g, '') === term.replace(/s\b/g, '')) return cand.replace(/[?!.,;:]+$/, ''); }
+  return term;
+}
+
+async function buscar(qraw) {
+  qraw = String(qraw || '').trim();
+  if (!qraw) { toast('Digite uma pergunta.'); $('#q').focus(); return; }
+  const my = ++S.seq;
+  S.query = qraw; $('#q').value = qraw;
+  fecharViewer(true);
+  const an = analisar(qraw);
+  const cands = an.filter(a => a.score >= a.it.min).map(a => Object.assign({}, a, { m: montar(a.it, visivel) })).filter(a => a.m.frases.length).sort((a, b) => b.score - a.score);
+  const ex = exatos(qraw), exVis = ex.ids.filter(id => visivel(BY[id]));
+  let res;
+  if (cands.length) res = { tipo: 'resp', a: cands[0], ex: exVis, terms: ex.terms };
+  else if (exVis.length) res = { tipo: 'exato', ex: exVis, terms: ex.terms };
+  else {
+    const semFiltro = it => podeVer(it) && !it.ilegivel;
+    const filtrado = an.some(a => a.score >= a.it.min && montar(a.it, semFiltro).frases.length) || ex.ids.some(id => semFiltro(BY[id]));
+    const rel = an.filter(a => a.raw >= 1.5 && a.hits.some(h => h.c.core) && montar(a.it, visivel).frases.length).sort((a, b) => b.raw - a.raw).slice(0, 3).map(a => a.it.q[0]);
+    res = { tipo: 'nf', rel, filtrado };
+  }
+  res.q = qraw; S.res = res;
+  audit('Consulta', qraw, res.tipo === 'resp' ? `Respondida · ${plural(res.a.m.ordem.length, 'fonte', 'fontes')}` : res.tipo === 'exato' ? `Busca exata · ${plural(res.ex.length, 'item', 'itens')}` : 'Não encontrado');
+
+  shell();
+  const card = $('#ansCard'), nVis = ITENS.filter(visivel).length;
+  card.innerHTML = `<div class="q-echo">Você perguntou: <q>${esc(qraw)}</q></div><div class="think" id="think"></div>`;
+  const linhas = [`Procurando por palavras e por significado em ${plural(nVis, 'item', 'itens')}…`, `Considerando só itens ${niveisTxt()} (perfil ${PERFIS[S.perfil].nivel})…`, res.tipo === 'resp' ? 'Redigindo a resposta só com os trechos encontrados…' : 'Conferindo se algum trecho trata do assunto…'];
+  for (const l of linhas) {
+    const d = document.createElement('div'); d.innerHTML = `<span class="spn"></span><span>${esc(l)}</span>`; $('#think').appendChild(d);
+    requestAnimationFrame(() => d.classList.add('on'));
+    await sleep(RM ? 0 : 420); if (my !== S.seq) return;
+    d.classList.add('ok'); d.firstChild.outerHTML = icon('i-check', 'okc');
+  }
+  await sleep(RM ? 0 : 160); if (my !== S.seq) return;
+  if (res.tipo === 'resp') card.innerHTML = htmlResp(res);
+  else if (res.tipo === 'exato') card.innerHTML = htmlExato(res);
+  else card.innerHTML = htmlNF(res);
+  await revelar(card); if (my !== S.seq) return;
+  $$('.fade', card).forEach(el => el.classList.add('in'));
+}
+function revelar(root) {
+  const ws = $$('.w', root);
+  if (RM) { ws.forEach(w => w.classList.add('on')); return Promise.resolve(); }
+  return new Promise(res => { ws.forEach((w, i) => setTimeout(() => w.classList.add('on'), i * 24)); setTimeout(res, ws.length * 24 + 300); });
+}
+function palavras(str) {
+  return str.split(/(\*\*.+?\*\*)/).filter(Boolean).map(seg => {
+    const bold = seg.startsWith('**'), t = bold ? seg.slice(2, -2) : seg;
+    const ws = t.split(/(\s+)/).map(w => /^\s+$/.test(w) ? w : (w ? `<span class="w">${esc(w)}</span>` : '')).join('');
+    return bold ? `<b>${ws}</b>` : ws;
+  }).join('');
+}
+function shell() {
+  $('#out').innerHTML = `<div class="res" id="res"><div><div class="card" id="ansCard" aria-live="polite"></div></div><aside class="card vw" id="vw" hidden aria-label="Fonte aberta"></aside></div>`;
+}
+function cardFonte(it, loc, extra, key) {
+  const v = it.tipo === 'video';
+  return `<div class="sc" ${key ? `data-src="${key}"` : `data-item="${it.id}"`}><button class="sc-open" title="Abrir ${v ? 'a gravação neste ponto' : 'o documento nesta página'}"><span class="tag ${v ? 'mov' : 'pdf'}">${v ? 'VÍDEO' : 'PDF'}</span><span class="t"><b>${esc(it.titulo)}</b><span>${esc(loc)}${extra ? ' · ' + esc(extra) : ''}</span></span>${lv(it.nivel)}</button><button class="cp" title="Copiar a referência">${icon('i-copy')}</button></div>`;
+}
+function locFonte(f) { const it = BY[f.item]; return it.tipo === 'doc' ? `Página ${f.p} · documento digitalizado com OCR` : `${hms(f.t)} · ${it.dvd} · transcrição automática`; }
+function htmlResp(res) {
+  const a = res.a, { frases, ordem } = a.m, num = k => ordem.indexOf(k) + 1;
+  const txt = frases.map(fr => palavras(fr.x.replace(/\.$/, '')) + fr.c.map(k => `<button class="cite w" data-src="${k}" title="Abrir a fonte ${num(k)}">${num(k)}</button>`).join('') + '<span class="w">.</span>').join(' ');
+  const fontes = ordem.map((k, i) => {
+    const f = a.it.fontes[k], nt = ' ' + norm(textoFonte(f)) + ' ';
+    const lit = a.hits.filter(h => nt.includes(h.term)).length, sig = a.hits.length - lit;
+    const como = lit && sig ? 'encontrado por palavras e por significado' : lit ? 'encontrado por palavras' : 'encontrado por significado';
+    return cardFonte(BY[f.item], `[${i + 1}] ${locFonte(f)}`, como, k);
+  }).join('');
+  const outros = (res.ex || []).filter(id => !ordem.some(k => a.it.fontes[k].item === id));
+  return `<div class="q-echo">Você perguntou: <q>${esc(res.q)}</q></div>
+    <div class="kick"><i></i>Resposta</div>
+    <p class="ans">${txt}</p>
+    <div class="fade"><p class="disc">${icon('i-spark')}Resposta gerada automaticamente a partir das fontes abaixo. Confira sempre na fonte.</p>
+    <div class="fl">Fontes</div>${fontes}
+    ${outros.length ? `<div class="fl">Outros itens com o termo exato</div>${outros.map(id => cardFonte(BY[id], BY[id].tipo === 'doc' ? 'Página 1' : BY[id].dvd, '', null)).join('')}` : ''}
+    ${htmlHow(res)}
+    <div class="rate" id="rate">Esta resposta ajudou? ${[1, 2, 3, 4, 5].map(n => `<button class="star" data-n="${n}" aria-label="Nota ${n} de 5">★</button>`).join('')}</div></div>`;
+}
+function contarTrechos(terms) {
+  let n = 0;
+  ITENS.filter(visivel).forEach(it => passagens(it).forEach(ps => { const nx = ' ' + norm(ps.x) + ' '; if (terms.some(t => nx.includes(t))) n++; }));
+  return n;
+}
+function htmlHow(res) {
+  const a = res.a, nVis = ITENS.filter(visivel).length;
+  const fontesTxt = ' ' + norm(a.m.ordem.map(k => textoFonte(a.it.fontes[k])).join(' ')) + ' ';
+  const pal = a.hits.filter(h => fontesTxt.includes(h.term)), sig = a.hits.filter(h => !fontesTxt.includes(h.term));
+  const n = Math.max(contarTrechos(a.hits.map(h => h.term)), a.m.ordem.length);
+  return `<details class="how"><summary>${icon('i-info')}Como cheguei a esta resposta</summary><ol>
+    <li><b>Busca por palavras</b> <span>(termos exatos):</span> ${pal.length ? pal.map(h => `«${esc(orig(res.q, h.term))}»`).join(', ') : '<span>nenhum termo exato</span>'}</li>
+    <li><b>Busca por significado</b> <span>(mesmo assunto, outras palavras):</span> ${sig.length ? sig.map(h => `«${esc(orig(res.q, h.term))}» ≈ ${esc(h.c.r)}`).join(', ') : '<span>não foi necessária</span>'}</li>
+    <li><b>Nível de acesso:</b> <span>só entraram itens ${niveisTxt()} (perfil ${PERFIS[S.perfil].nivel}); ${plural(nVis, 'item pesquisado', 'itens pesquisados')}.</span></li>
+    <li><b>Trechos recuperados:</b> <span>${n}, dos quais ${a.m.ordem.length} usados na resposta.</span></li>
+    <li><b>Redação:</b> <span>um modelo de linguagem local escreve a resposta só com esses trechos e cita cada um. Neste protótipo, a resposta é pré-escrita.</span></li>
+  </ol></details>`;
+}
+function htmlExato(res) {
+  return `<div class="q-echo">Você buscou: <q>${esc(res.q)}</q></div>
+    <div class="kick"><i></i>Busca exata</div>
+    <p class="ans">${palavras(`Encontrei ${plural(res.ex.length, 'item', 'itens')} com o termo exato ${res.terms.map(t => '«' + t + '»').join(', ')}.`)}</p>
+    <div class="fade">${res.ex.map(id => { const it = BY[id]; return cardFonte(it, it.tipo === 'doc' ? `${it.especie} · ${dataBR(it.data)} · ${it.paginas.length} páginas` : `${it.dvd} · ${dataBR(it.data)} · ${hms(it.dur)}`, '', null); }).join('')}
+    <p class="disc">${icon('i-info')}A busca por palavras acha nomes, números de documento e datas exatas, mesmo sem uma pergunta.</p></div>`;
+}
+function htmlNF(res) {
+  const nVis = ITENS.filter(visivel).length;
+  return `<div class="q-echo">Você perguntou: <q>${esc(res.q)}</q></div>
+    <div class="nf"><div class="ico">${icon('i-search')}</div><div>
+      <h3>${palavras('Não encontrei essa informação no acervo que você pode consultar.')}</h3>
+      <div class="fade"><p>A plataforma só responde com base nos documentos e gravações do acervo, sempre com a fonte. Quando não encontra, ela avisa, em vez de arriscar uma resposta.</p>
+      ${res.filtrado ? `<p>Há resultado com outros filtros de tipo ou período. <button class="btn mini" id="limpar">Limpar filtros</button></p>` : ''}
+      ${res.rel.length ? `<div class="fl">Talvez você queira perguntar</div><div class="rel">${res.rel.map(q => `<button data-q="${esc(q)}">${esc(q)}</button>`).join('')}</div>` : ''}</div>
+    </div></div>
+    <div class="fade"><details class="how"><summary>${icon('i-info')}O que a busca fez</summary><ol>
+      <li><b>Procurou por palavras e por significado</b> <span>em ${plural(nVis, 'item', 'itens')} que o perfil ${PERFIS[S.perfil].nivel} pode ver.</span></li>
+      <li><b>Resultado:</b> <span>nenhum trecho tratava do assunto, então nenhuma resposta foi redigida.</span></li>
+    </ol></details></div>`;
+}
+
+/* ---------- visualizador de fontes ---------- */
+function abrirSrc(k) {
+  const r = S.res; if (!r || r.tipo !== 'resp') return;
+  const f = r.a.it.fontes[k]; if (!f) return;
+  const mesmas = r.a.m.ordem.map(kk => r.a.it.fontes[kk]).filter(x => x.item === f.item);
+  abrir(f.item, { p: f.p, t: f.t, hl: mesmas, play: true, key: k });
+}
+function abrirItem(id, deAcervo) {
+  const it = BY[id]; if (!it) return;
+  if (deAcervo) {
+    irPara('buscar'); S.query = ''; $('#q').value = ''; S.res = { tipo: 'item', id }; ++S.seq; shell();
+    $('#ansCard').innerHTML = `<div class="kick"><i></i>Aberto pelo acervo</div>${cardFonte(it, it.tipo === 'doc' ? `${it.especie} · ${dataBR(it.data)} · ${it.paginas.length} páginas` : `${it.dvd} · ${dataBR(it.data)} · ${hms(it.dur)}`, '', null)}<p class="disc" style="margin-top:1rem"><button class="btn mini" data-v-go="acervo">${icon('i-left')}Voltar ao acervo</button></p>`;
+  }
+  abrir(id, { play: false });
+}
+function abrir(id, o = {}) {
+  const it = BY[id]; if (!it || !podeVer(it) || it.ilegivel) return;
+  const hl = {}; (o.hl || []).forEach(x => { if (x.p) hl[x.p] = (hl[x.p] || []).concat(x.hl || []); });
+  const hits = (o.hl || []).filter(x => x.t != null).map(x => x.t);
+  S.vw = { id, p: o.p || 1, hl, hits, mode: 'img', sum: false, key: o.key || null };
+  if (it.tipo === 'video') S.pl = { t: o.t != null ? o.t : it.falas[0].t, playing: !!o.play, speed: 1, act: -2 };
+  audit('Abriu fonte', `${it.titulo} · ${it.tipo === 'doc' ? 'p. ' + S.vw.p : hms(S.pl.t)}`, 'Permitido para o perfil');
+  const res = $('#res'), vw = $('#vw'); if (!res || !vw) return;
+  res.classList.add('open'); vw.hidden = false; renderVw();
+  $$('.sc').forEach(sc => sc.classList.toggle('sel', o.key ? sc.dataset.src === o.key : sc.dataset.item === id));
+  if (innerWidth > 1100) { const r = vw.getBoundingClientRect(); if (r.top > innerHeight - 120 || r.top < 0) vw.scrollIntoView({ behavior: RM ? 'auto' : 'smooth', block: 'nearest' }); }
+}
+function fecharViewer(silencioso) {
+  S.vw = null; S.pl.playing = false;
+  const vw = $('#vw'); if (vw) { vw.hidden = true; vw.innerHTML = ''; }
+  $('#res') && $('#res').classList.remove('open');
+  $$('.sc.sel').forEach(sc => sc.classList.remove('sel'));
+}
+function cabVw(it, extra) {
+  const v = it.tipo === 'video';
+  return `<div class="vw-hd"><span class="tag ${v ? 'mov' : 'pdf'}">${v ? 'VÍDEO' : 'PDF'}</span><div class="t"><b title="${esc(it.titulo)}">${esc(it.titulo)}</b><span>${esc(it.especie)} · ${v ? esc(it.dvd) + ' · ' : ''}${dataBR(it.data)} ${lv(it.nivel)}</span></div>${extra || ''}<button class="x" id="vwx" aria-label="Fechar a fonte">${icon('i-x')}</button></div>`;
+}
+function sumHtml(it) {
+  return `<div class="sum"><div class="h">${icon('i-spark')}Resumo automático<small>Gerado automaticamente · confira na fonte</small></div><ul>${it.resumo.map(r => `<li>${r.p ? `<button data-goto-p="${r.p}">p. ${r.p}</button>` : `<button data-goto-t="${r.t}">${hms(r.t)}</button>`}${esc(r.x)}</li>`).join('')}</ul></div>`;
+}
+function hashHtml(it) {
+  const h = S.hash[it.id] || 'calculando…';
+  return `<dt>Integridade</dt><dd><span class="hash" title="${S.hashOk ? 'SHA-256' : 'código de integridade'} registrado na digitalização ou na migração">${S.hashOk ? 'SHA-256 ' : ''}${h}</span><span class="hrow"><button class="btn mini" id="bhash">${icon('i-hash')}Conferir agora</button><span id="hres" class="okk"></span></span></dd>`;
+}
+function renderVw() {
+  const vw = $('#vw'); if (!vw || !S.vw) return;
+  const it = BY[S.vw.id], v = S.vw;
+  if (it.tipo === 'doc') {
+    const pg = it.paginas[v.p - 1], hls = v.hl[v.p] || [], n = it.paginas.length;
+    const pagina = v.mode === 'img'
+      ? `<div class="paper" aria-label="Imagem digitalizada da página ${v.p}"><span class="fls">Pág. ${v.p}/${n}</span><div class="cab">${CAB.map(esc).join('<br>')}</div>${pg.map(b => b.h ? `<h4>${esc(b.h)}</h4>` : b.p ? `<p>${fmt(b.p, hls, false)}</p>` : b.r ? `<p class="rr">${esc(b.r)}</p>` : b.sig ? `<div class="sig">${b.sig.map(s => `<div>${rubrica(s)}${esc(s)}</div>`).join('')}</div>` : b.stamp ? `<span class="stamp">${b.stamp.map(esc).join('<br>')}</span>` : '').join('')}</div>`
+      : `<div class="ocr-hd">${icon('i-doc')}<span>Texto reconhecido por OCR (Tesseract), que torna a página pesquisável · confiança média ${it.ocr}% · palavras sublinhadas têm baixa confiança: confira na imagem.</span></div><div class="ocr">${pg.map(b => b.h ? `<p><b>${esc(b.h)}</b></p>` : b.p ? `<p>${fmt(b.p, hls, true)}</p>` : b.r ? `<p>${esc(b.r)}</p>` : '').join('')}</div>`;
+    vw.innerHTML = cabVw(it) + `<div class="vw-tools">
+        <div class="pg"><button id="pprev" ${v.p <= 1 ? 'disabled' : ''} aria-label="Página anterior">${icon('i-left')}</button><span>Página ${v.p} de ${n}</span><button id="pnext" ${v.p >= n ? 'disabled' : ''} aria-label="Próxima página">${icon('i-right')}</button></div>
+        <div class="seg"><button data-mode="img" aria-pressed="${v.mode === 'img'}">Imagem</button><button data-mode="ocr" aria-pressed="${v.mode === 'ocr'}">Texto (OCR)</button></div>
+        <div class="tools-r"><button class="btn mini ${v.sum ? 'on' : ''}" id="bsum">${icon('i-spark')}Resumo automático</button></div></div>
+      <div class="vw-body">${v.sum ? sumHtml(it) : ''}${pagina}
+        <dl class="meta"><dt>Tipo documental</dt><dd>${esc(it.especie)}</dd><dt>Unidade</dt><dd>DGEO</dd><dt>Nível de acesso</dt><dd>${NIVEL[it.nivel].n}</dd>
+        <dt>Formato</dt><dd>PDF/A pesquisável · 300 dpi · OCR (Tesseract/OCRmyPDF)</dd>${hashHtml(it)}<dt>Original em papel</dt><dd>Mantido (digitalização para acesso e preservação)</dd></dl></div>`;
+  } else {
+    const marks = v.hits.map(t => `<u style="left:${t / it.dur * 100}%" data-goto-t="${t}" title="Trecho citado · ${hms(t)}"></u>`).join('');
+    const linhas = it.falas.map(fl => { const hit = v.hits.includes(fl.t); return `<button class="tr" data-t="${fl.t}"><time>${hms(fl.t)}</time><span><span class="sp">${esc(it.falantes[fl.f])}<small>Falante ${fl.f.slice(1)}</small></span><span class="tx">${hit ? `<mark>${fmt(fl.x)}</mark>` : fmt(fl.x)}</span></span></button>`; }).join('');
+    vw.innerHTML = cabVw(it, `<button class="btn mini ${v.sum ? 'on' : ''}" id="bsum">${icon('i-spark')}Resumo automático</button>`) + `
+      <div class="vw-body">${v.sum ? sumHtml(it) : ''}
+        <div class="player" id="pl">${cena(it)}<span class="osd l">${esc(it.dvd)} · ${dataBR(it.data)}</span><span class="osd r" id="osdt">${hms(S.pl.t)}</span><div class="cap" id="cap"></div><button class="big" id="big" aria-label="Reproduzir">${icon('i-play')}</button></div>
+        <div class="ctrl"><button class="pp" id="pp" aria-label="Reproduzir">${icon('i-play')}</button><time id="tc">${hms(S.pl.t)}</time><div class="bar" id="bar" title="Clique para ir a outro ponto"><i id="barf"></i>${marks}<b id="barh"></b></div><time>${hms(it.dur)}</time><button class="spd" id="spd" title="Velocidade">${S.pl.speed}×</button></div>
+        <div class="trs" id="trs">${linhas}</div>
+        <p class="note2">${icon('i-info')}<span>A transcrição é automática e não substitui a ata oficial: é instrumento de pesquisa, sempre conferível no vídeo original. Os falantes são separados automaticamente; um servidor associa cada voz a um nome.</span></p>
+        <dl class="meta"><dt>Origem</dt><dd>${esc(it.dvd)} · cópia de preservação em imagem ISO</dd><dt>Cópia de acesso</dt><dd>MP4, reproduzível no navegador</dd><dt>Transcrição</dt><dd>Automática (Whisper), no servidor da Prefeitura</dd><dt>Nível de acesso</dt><dd>${NIVEL[it.nivel].n}</dd>${hashHtml(it)}<dt>Disco original</dt><dd>Mantido até a avaliação documental</dd></dl></div>`;
+    S.pl.act = -2; updPl(true);
+  }
+}
+function rubrica(s) { let h = 0; for (const c of s) h = (h * 31 + c.charCodeAt(0)) % 997; const a = 6 + h % 9, b = 4 + h % 7; return `<svg viewBox="0 0 120 30" aria-hidden="true"><path d="M6 ${18 + b / 2}c${a} -${12 + b} ${14 + a} -${12 - b / 2} 18 -4s6 ${8 + b / 3} 13 -5 11 -9 15 1 9 ${9 - b / 3} 17 -3 12 -6 18 3 10 5 20 -2" fill="none" stroke="#2B3A67" stroke-width="1.5" stroke-linecap="round"/></svg>`; }
+function mudarPagina(d) { const it = BY[S.vw.id]; S.vw.p = Math.max(1, Math.min(it.paginas.length, S.vw.p + d)); renderVw(); }
+
+/* ---------- reprodução simulada da gravação ---------- */
+function cena(it) {
+  const pos = [118, 226, 414, 522];
+  const pessoas = Object.keys(it.falantes).slice(0, 4).map((k, i) => `<g class="ps" data-f="${k}" transform="translate(${pos[i]} 0)"><circle cx="0" cy="206" r="19"/><rect x="-28" y="228" width="56" height="50" rx="16"/><g class="sw"><path d="M26 196q7 10 0 20"/><path d="M33 190q12 16 0 32"/></g></g>`).join('');
+  return `<svg class="scene" viewBox="0 0 640 360" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><defs>
+    <linearGradient id="gw" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5D6E8F"/><stop offset="1" stop-color="#46567A"/></linearGradient>
+    <pattern id="scan" width="4" height="4" patternUnits="userSpaceOnUse"><rect width="4" height="1.4" fill="#000" fill-opacity=".08"/></pattern>
+    <radialGradient id="vig" cx=".5" cy=".5" r=".75"><stop offset=".55" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".5"/></radialGradient></defs>
+    <rect width="640" height="360" fill="url(#gw)"/><rect y="252" width="640" height="108" fill="#3A4868"/>
+    <rect x="212" y="30" width="216" height="128" rx="5" fill="#E9EEF6"/>
+    <g stroke="#fff" stroke-width="1.5"><path d="M222 40h62l18 32-24 36h-56z" fill="#CFE8C6"/><path d="M284 40h74l-12 38 30 22-22 48h-76l24-36z" fill="#FFF1A8"/><path d="M358 40h60v108h-52l22-48-30-22z" fill="#C9D6EE"/><path d="M222 108h56l-24 40h-32z" fill="#DCEFD5"/></g>
+    <path d="M292 46l56 4-10 32 26 20-18 38h-60l20-30-14-40z" fill="none" stroke="#1F4494" stroke-width="3" stroke-dasharray="6 4"/>
+    ${pessoas}<path d="M110 262H530L606 348H34Z" fill="#7D8BA8"/><path d="M110 262H530" stroke="#95A3BE" stroke-width="3"/>
+    <rect width="640" height="360" fill="url(#scan)"/><rect width="640" height="360" fill="url(#vig)"/></svg>`;
+}
+function ativo(it, t) {
+  for (let i = it.falas.length - 1; i >= 0; i--) { const f = it.falas[i]; if (f.t <= t) { const prox = it.falas[i + 1] ? it.falas[i + 1].t : Infinity; return t < Math.min(prox, f.t + 9) ? i : -1; } }
+  return -1;
+}
+function updPl(force) {
+  const it = S.vw && BY[S.vw.id]; if (!it || it.tipo !== 'video' || !$('#pl')) return;
+  const t = S.pl.t, pc = t / it.dur * 100;
+  $('#tc').textContent = hms(t); $('#osdt').textContent = hms(t);
+  $('#barf').style.width = pc + '%'; $('#barh').style.left = pc + '%';
+  $('#pl').classList.toggle('playing', S.pl.playing);
+  const pp = $('#pp'), want = S.pl.playing ? 'i-pause' : 'i-play';
+  if (pp.dataset.ic !== want) { pp.dataset.ic = want; pp.innerHTML = icon(want); pp.setAttribute('aria-label', S.pl.playing ? 'Pausar' : 'Reproduzir'); }
+  const i = ativo(it, t);
+  if (i !== S.pl.act || force) {
+    S.pl.act = i;
+    $$('#trs .tr').forEach((el, k) => el.classList.toggle('act', k === i));
+    const cap = $('#cap');
+    if (i >= 0) { const fl = it.falas[i]; cap.innerHTML = `<b>${esc(it.falantes[fl.f])}:</b>${fmt(fl.x, [], false)}`; cap.classList.add('on'); } else cap.classList.remove('on');
+    $$('#pl .ps').forEach(g => g.classList.toggle('on', i >= 0 && g.dataset.f === it.falas[i].f));
+    if (i >= 0) { const trs = $('#trs'), el = trs.children[i]; trs.scrollTo({ top: el.offsetTop - trs.clientHeight / 2 + el.offsetHeight / 2, behavior: RM ? 'auto' : 'smooth' }); }
+  }
+}
+function togglePlay() { if (!S.vw) return; const it = BY[S.vw.id]; if (it.tipo !== 'video') return; if (S.pl.t >= it.dur) S.pl.t = 0; S.pl.playing = !S.pl.playing; updPl(true); }
+function seek(t, play) { if (!S.vw) return; const it = BY[S.vw.id]; if (it.tipo !== 'video') return; S.pl.t = Math.max(0, Math.min(it.dur, t)); if (play) S.pl.playing = true; updPl(true); }
+setInterval(() => { if (S.vw && S.pl.playing) { const it = BY[S.vw.id]; S.pl.t += .25 * S.pl.speed; if (S.pl.t >= it.dur) { S.pl.t = it.dur; S.pl.playing = false; } updPl(); } }, 250);
+
+/* ---------- integridade (SHA-256 calculado aqui, sobre o texto de demonstração) ---------- */
+async function digest(txt) {
+  if (S.hashOk) { const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(txt)); return [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join(''); }
+  let out = ''; for (let k = 0; k < 8; k++) { let h = 2166136261 ^ k; for (let i = 0; i < txt.length; i++) { h ^= txt.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; } out += h.toString(16).padStart(8, '0'); } return out;
+}
+async function conferir() {
+  if (!S.vw) return; const it = BY[S.vw.id], h = await digest(conteudo(it)), ok = h === S.hash[it.id];
+  const el = $('#hres'); if (el) { el.textContent = ok ? `✓ íntegro: confere com o código registrado (${new Date().toLocaleTimeString('pt-BR')})` : '✗ divergência: abrir ocorrência'; el.className = ok ? 'okk' : ''; }
+  audit('Verificação de integridade', it.titulo, ok ? 'Sem divergência' : 'Divergência');
+}
+
+/* ---------- acervo ---------- */
+function durTxt(s) { const h = s / 3600 | 0, m = Math.round(s % 3600 / 60); return h ? `${h} h ${m} min` : `${m} min`; }
+function renderAcervo() {
+  const vis = ITENS.filter(podeVer), docs = vis.filter(i => i.tipo === 'doc'), vids = vis.filter(i => i.tipo === 'video' && !i.ilegivel), ileg = vis.filter(i => i.ilegivel);
+  const pags = docs.reduce((s, i) => s + i.paginas.length, 0), dur = vids.reduce((s, i) => s + i.dur, 0), arq = docs.length + vids.length;
+  const ok = t => `<span class="st">${icon('i-check')}${t}</span>`;
+  const linhas = vis.slice().sort((a, b) => b.data.localeCompare(a.data)).map(it => {
+    const etapas = it.ilegivel ? `<span class="st bad">${icon('i-x')}Falha de leitura</span><span class="st bad">ddrescue: 38% dos setores</span><span class="st wait">Perda registrada</span>`
+      : it.tipo === 'doc' ? ok('Digitalizado 300 dpi') + ok('OCR') + ok('Metadados revisados') + ok('Indexado')
+      : ok('Imagem ISO') + ok('SHA-256') + ok('Transcrito') + ok('Indexado');
+    const acao = it.ilegivel ? `<button class="btn mini" data-nota="${it.id}">Ver registro</button>` : `<button class="btn mini" data-open="${it.id}">${icon('i-eye')}Abrir</button>`;
+    return `<tr><td class="ti"><b>${esc(it.titulo)}</b><span>${it.dvd ? esc(it.dvd) + ' · ' : ''}${esc(it.especie)}</span></td><td><span class="tag ${it.tipo === 'doc' ? 'pdf' : 'mov'}">${it.tipo === 'doc' ? 'PDF' : 'VÍDEO'}</span></td><td class="nw">${dataBR(it.data)}</td><td>${lv(it.nivel)}</td><td><div class="steps">${etapas}</div></td><td>${acao}</td></tr>`;
+  }).join('');
+  const ontem = diaUtil(-1), hoje = new Date();
+  $('#v-acervo').innerHTML = `<div class="vh"><h2>Acervo digital</h2><p>Itens fictícios desta demonstração, filtrados pelo perfil ${PERFIS[S.perfil].nivel}. No piloto, o acervo real começa por uma caixa de documentos e os dez DVDs mais antigos.</p></div>
+    <div class="kpis">
+      <div class="kpi"><b>${docs.length}</b><span>${docs.length === 1 ? 'documento' : 'documentos'} · ${plural(pags, 'página', 'páginas')} em PDF/A com OCR</span></div>
+      <div class="kpi"><b>${vids.length}</b><span>${vids.length === 1 ? 'gravação migrada' : 'gravações migradas'} · ${durTxt(dur)} transcritas</span></div>
+      <div class="kpi ${ileg.length ? 'warn' : ''}"><b>${ileg.length}</b><span>${ileg.length === 1 ? 'DVD ilegível' : 'DVDs ilegíveis'} · perda registrada no inventário, original mantido</span></div>
+      <div class="kpi good"><b>${arq}/${arq}</b><span>arquivos com integridade conferida (SHA-256)</span></div></div>
+    <div class="tbw"><table class="tb"><thead><tr><th>Item</th><th>Tipo</th><th>Data</th><th>Acesso</th><th>Etapas</th><th></th></tr></thead><tbody>${linhas}</tbody></table></div>
+    <div class="grid2">
+      <div class="card"><h3>${icon('i-edit')}Fila de revisão de metadados</h3><p class="sub">A plataforma sugere tipo, data, assunto e partes de cada documento digitalizado; um servidor confere e confirma.</p><div class="rv">${S.rev.map(r => `<div class="rv-i ${r.st === 'ok' ? 'done' : ''}" data-rvi="${r.id}"><div class="f">${Object.entries(r.f).map(([k, v]) => `<span>${esc(k)}</span><b data-k="${esc(k)}" ${r.edit ? 'contenteditable="true"' : ''}>${esc(v)}${r.st === 'ok' ? '' : '<span class="sg">sugerido</span>'}</b>`).join('')}</div><div class="acts">${r.st === 'ok' ? `<span class="st">${icon('i-check')}Confirmado por servidor · entra na busca</span>` : `<button class="btn mini pri" data-rv="${r.id}" data-act="ok">${icon('i-check')}Confirmar</button><button class="btn mini" data-rv="${r.id}" data-act="edit">${icon('i-edit')}${r.edit ? 'Concluir correção' : 'Corrigir'}</button>`}</div></div>`).join('')}</div></div>
+      <div class="card"><h3>${icon('i-folder')}O acervo novo já nasce digital</h3><p class="sub">As novas reuniões são gravadas em arquivo numa pasta monitorada do servidor. Cópia de preservação, transcrição e indexação são automáticas, em lote fora do expediente.</p><div class="flow">
+        <div class="flow-i"><b>Reunião do DGEO de ${ontem.toLocaleDateString('pt-BR')}</b><div class="steps">${ok('Arquivo recebido')}${ok('Cópia de preservação + SHA-256')}${ok('Transcrição (lote noturno)')}${ok('Indexada')}</div><p>Pesquisável desde hoje.</p></div>
+        <div class="flow-i"><b>Reunião do DGEO de ${hoje.toLocaleDateString('pt-BR')}</b><div class="steps">${ok('Arquivo recebido')}${ok('Cópia de preservação + SHA-256')}<span class="st wait">${icon('i-clock')}Transcrição no lote noturno</span><span class="st wait">${icon('i-clock')}Indexação</span></div><p>Pesquisável no próximo dia útil.</p></div></div></div></div>`;
+}
+function diaUtil(d) { const x = new Date(); do { x.setDate(x.getDate() + d); } while (x.getDay() === 0 || x.getDay() === 6); return x; }
+function revisao(id, act) {
+  const r = S.rev.find(x => x.id === id); if (!r) return;
+  const box = $(`[data-rvi="${id}"]`);
+  if (box && r.edit) $$('b[data-k]', box).forEach(b => { const sg = b.querySelector('.sg'); if (sg) sg.remove(); r.f[b.dataset.k] = b.textContent.trim() || r.f[b.dataset.k]; });
+  if (act === 'edit') { r.edit = !r.edit; renderAcervo(); if (r.edit) { const b = $(`[data-rvi="${id}"] b[data-k]`); b && b.focus(); } return; }
+  r.st = 'ok'; r.edit = false;
+  audit('Metadados confirmados', `${r.f['Tipo']} · ${r.f['Assunto']}`, 'Revisado por servidor');
+  toast('Metadados confirmados: o documento entra no índice da busca.'); renderAcervo();
+}
+
+/* ---------- auditoria ---------- */
+function audit(acao, detalhe, resultado, quando, quem) {
+  S.audit.push({ t: quando || new Date(), user: quem ? quem.user : PERFIS[S.perfil].user, perfil: quem ? quem.nivel : PERFIS[S.perfil].nivel, acao, detalhe, resultado, novo: !quando });
+  if (!quando) { S.novos++; const n = $('#audn'); if (S.view !== 'auditoria') { n.hidden = false; n.textContent = S.novos; } }
+  if (S.view === 'auditoria') renderAuditoria();
+}
+function quandoTxt(d) {
+  const hoje = new Date(), ontem = new Date(); ontem.setDate(hoje.getDate() - 1);
+  const h = d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+  if (d.toDateString() === hoje.toDateString()) return 'hoje, ' + h;
+  if (d.toDateString() === ontem.toDateString()) return 'ontem, ' + h.slice(0, 5);
+  return d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' }) + ', ' + h.slice(0, 5);
+}
+function renderAuditoria() {
+  const rows = S.audit.slice().reverse().map(a => `<tr class="${a.novo && a.fresh !== false ? 'new' : ''}"><td class="nw">${quandoTxt(a.t)}</td><td class="nw">${esc(a.user)}</td><td>${esc(a.perfil)}</td><td class="nw"><b>${esc(a.acao)}</b></td><td>${esc(a.detalhe)}</td><td>${esc(a.resultado)}</td></tr>`).join('');
+  S.audit.forEach(a => { a.fresh = false; });
+  $('#v-auditoria').innerHTML = `<div class="vh"><h2>Registro de auditoria</h2><p>Cada digitalização, consulta, abertura de fonte e alteração fica registrada: quem, quando, com qual perfil e o quê. Este registro é de demonstração e recomeça quando a página é recarregada.</p></div>
+    <div class="tbw" id="audTable"><table class="tb"><thead><tr><th>Quando</th><th>Usuário</th><th>Perfil</th><th>Ação</th><th>Detalhe</th><th>Resultado</th></tr></thead><tbody>${rows}</tbody></table></div>`;
+}
+function semear() {
+  const h = n => new Date(Date.now() - n * 3600e3);
+  const dgeo = { user: 'servidor.dgeo', nivel: 'Restrito' };
+  audit('Digitalização', 'Lote demo-01 · documentos da caixa 1 em PDF/A com OCR', 'Concluída', h(74), dgeo);
+  audit('Migração de DVD', 'Lote demo-01 · DVD 087, DVD 098 e DVD 112 → imagem ISO + MP4', 'Concluída · SHA-256 registrado', h(73), dgeo);
+  audit('Migração de DVD', 'DVD 031 · falhas de leitura em duas leitoras; ddrescue leu 38% dos setores', 'Perda registrada no inventário', h(72.5), dgeo);
+  audit('Transcrição', 'Gravações do lote demo-01, em lote noturno fora do expediente', 'Concluída', h(60), dgeo);
+  audit('Verificação de integridade', 'Todos os arquivos do lote demo-01', 'Sem divergência', h(26), dgeo);
+  audit('Consulta', 'Quem participou da reunião de 14/03/2019?', 'Respondida · 1 fonte', h(20), dgeo);
+}
+
+/* ---------- navegação, filtros e perfil ---------- */
+function irPara(v) {
+  S.view = v;
+  $$('nav.tabs [data-v]').forEach(b => b.setAttribute('aria-selected', b.dataset.v === v));
+  ['buscar', 'acervo', 'auditoria'].forEach(x => { $('#v-' + x).hidden = x !== v; });
+  if (v !== 'buscar') S.pl.playing = false;
+  if (v === 'acervo') renderAcervo();
+  if (v === 'auditoria') { renderAuditoria(); S.novos = 0; $('#audn').hidden = true; }
+  scrollTo({ top: 0, behavior: 'auto' });
+}
+function home() {
+  ++S.seq; S.res = null; S.query = ''; fecharViewer(true);
+  $('#out').innerHTML = `<div class="home"><div class="kick"><i></i>Experimente perguntar</div>
+    <div class="sug">${SUGESTOES.map(s => `<button class="${s.out ? 'out' : ''}" data-q="${esc(s.q)}"><small>${icon(s.ic)}${esc(s.k)}${s.n ? ' · ' + NIVEL[s.n].n : ''}</small><span>${esc(s.q)}</span><em>Perguntar ${icon('i-arrow')}</em></button>`).join('')}</div>
+    <div class="how3"><div><b>1</b><p>Pergunte como falaria com um colega, sem precisar saber o nome do arquivo.</p></div><div><b>2</b><p>A busca procura por palavras e por significado, só no que o seu perfil pode ver.</p></div><div><b>3</b><p>A resposta vem com a fonte: a página do PDF ou o minuto exato da gravação.</p></div></div>
+    <p class="tipx">Busca exata: <button data-code="DVD 112">DVD 112</button> <button data-code="14/03/2019">14/03/2019</button> <button data-code="Ofício 45/2021">Ofício 45/2021</button> · Troque o perfil para <b>Público</b> e repita uma pergunta, ou para <b>Sigiloso</b> e pergunte: <button data-code="${esc(INTENTS.find(i => i.id === 'laudo').q[0])}">laudo da ação de demarcação</button></p></div>`;
+}
+function setTipo(t, silencioso) {
+  S.tipo = t; $$('[data-tipo]').forEach(b => b.setAttribute('aria-pressed', b.dataset.tipo === t));
+  if (!silencioso && S.query && S.res && S.res.tipo !== 'item') buscar(S.query);
+}
+function setPerfil(v, rerun = true) {
+  S.perfil = v; $('#perfil').value = v;
+  $('#pnote').textContent = `A busca só considera itens ${niveisTxt()}.`;
+  audit('Troca de perfil (demonstração)', `${PERFIS[v].nome} · ${PERFIS[v].nivel}`, 'Aplicada');
+  toast(`Perfil ${PERFIS[v].nivel}: a busca passa a considerar itens ${niveisTxt()}.`);
+  if (S.vw && !podeVer(BY[S.vw.id])) fecharViewer(true);
+  if (S.view === 'acervo') renderAcervo();
+  if (rerun && S.view === 'buscar' && S.query && S.res && S.res.tipo !== 'item') buscar(S.query);
+  else if (S.res && S.res.tipo === 'item' && !podeVer(BY[S.res.id])) home();
+}
+let toastT;
+function toast(msg) { const t = $('#toast'); t.innerHTML = icon('i-info') + esc(msg); t.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), 3200); }
+function copiarRef(sc) {
+  let f; if (sc.dataset.src && S.res && S.res.a) f = S.res.a.it.fontes[sc.dataset.src];
+  const it = f ? BY[f.item] : BY[sc.dataset.item]; if (!it) return;
+  const loc = f ? (it.tipo === 'doc' ? `p. ${f.p}` : `${hms(f.t)}`) : (it.tipo === 'doc' ? `${it.paginas.length} p.` : hms(it.dur));
+  const ref = `${it.titulo}. DGEO, ${dataBR(it.data)}${it.dvd ? ', ' + it.dvd : ''}. ${loc}. Acervo digital Memória Viva (dados fictícios de demonstração).`;
+  const fim = () => toast('Referência copiada: ' + ref);
+  if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(ref).then(fim, () => { copiaVelha(ref); fim(); }); else { copiaVelha(ref); fim(); }
+}
+function copiaVelha(t) { const ta = document.createElement('textarea'); ta.value = t; ta.style.position = 'fixed'; ta.style.opacity = '0'; document.body.appendChild(ta); ta.select(); try { document.execCommand('copy'); } catch (e) {} ta.remove(); }
+function avaliar(n) {
+  const r = $('#rate'); if (!r || r.classList.contains('done')) return;
+  r.classList.add('done'); $$('.star', r).forEach(s => s.classList.toggle('on', +s.dataset.n <= n));
+  r.insertAdjacentHTML('beforeend', `<span>Obrigado! As avaliações ajudam a medir a qualidade das respostas e a satisfação dos usuários.</span>`);
+  audit('Avaliação da resposta', `${n} de 5 · ${S.query}`, 'Registrada');
+}
+function abrirSobre() { $('#sobre').hidden = false; $('#sobreX').focus(); }
+function fecharSobre() { $('#sobre').hidden = true; }
+
+/* ---------- demonstração automática (tecla D) ---------- */
+function bubble(el, kicker, text, lado) {
+  if (!el) return; S.bubT = el; S.bubLado = lado || '';
+  const r = el.getBoundingClientRect();
+  if (r.bottom < 90 || r.top > innerHeight - 90) el.scrollIntoView({ block: 'center', behavior: 'auto' });
+  const b = $('#bub');
+  b.innerHTML = `<small>${esc(kicker)}</small>${esc(text)}<br><button class="stop">Parar a demonstração</button>`;
+  b.classList.add('on'); posBubble();
+}
+function posBubble() {
+  const el = S.bubT, b = $('#bub'), ring = $('#ring'); if (!el || !S.touring) return;
+  const r = el.getBoundingClientRect(), vh = innerHeight, vw = innerWidth;
+  const top = Math.max(6, r.top - 8), bottom = Math.min(vh - 6, r.bottom + 8);
+  ring.style.left = (r.left - 8) + 'px'; ring.style.top = top + 'px'; ring.style.width = (r.width + 16) + 'px'; ring.style.height = Math.max(20, bottom - top) + 'px'; ring.classList.add('on');
+  const bw = b.offsetWidth, bh = b.offsetHeight;
+  let x, y;
+  if (S.bubLado === 'esq' && r.left - bw - 32 > 16) { x = r.left - bw - 32; y = Math.min(vh - bh - 16, Math.max(16, r.top + 40)); }
+  else {
+    x = Math.min(Math.max(16, r.left), vw - bw - 16); y = bottom + 14;
+    if (y + bh > vh - 16) y = top - bh - 14;
+    if (y < 16) { y = Math.min(vh - bh - 16, Math.max(16, r.top + 24)); x = Math.min(Math.max(16, r.right - bw - 24), vw - bw - 16); }
+  }
+  b.style.left = x + 'px'; b.style.top = y + 'px';
+}
+addEventListener('resize', posBubble); addEventListener('scroll', posBubble, true);
+async function digitar(t, ok) { const q = $('#q'); q.value = ''; q.focus({ preventScroll: true }); for (const ch of t) { if (!ok()) return false; q.value += ch; await sleep(RM ? 0 : 30); } return ok(); }
+function stopTour() {
+  S.tourId++; S.touring = false; S.bubT = null; document.body.classList.remove('touring');
+  $('#bub').classList.remove('on'); $('#ring').classList.remove('on');
+  $('#btnDemo span').textContent = 'Demonstração'; $('#btnDemo').classList.remove('on');
+}
+async function tour() {
+  if (S.touring) return;
+  const my = ++S.tourId; S.touring = true; document.body.classList.add('touring');
+  $('#btnDemo span').textContent = 'Parar'; $('#btnDemo').classList.add('on');
+  const ok = () => my === S.tourId;
+  const P = [5200, 4300, 6800, 4300, 5600, 5000];
+  try {
+    fecharSobre(); irPara('buscar');
+    if (S.perfil !== 'restrito') setPerfil('restrito', false);
+    setTipo('todas', true); $('#periodo').value = 'todos'; S.periodo = 'todos';
+    home(); await sleep(300); if (!ok()) return;
+    bubble($('#form'), 'Demonstração · 1 de 6', 'Pergunte ao acervo como falaria com um colega.');
+    if (!await digitar(SUGESTOES[0].q, ok)) return;
+    await sleep(500); if (!ok()) return;
+    await buscar($('#q').value); if (!ok()) return;
+    bubble($('#ansCard'), 'Demonstração · 2 de 6', 'A resposta vem com a fonte: a página da ata e o minuto da gravação.');
+    await sleep(P[0]); if (!ok()) return;
+    const b2 = $('#ansCard .sc[data-src="b"] .sc-open'); if (b2) b2.click();
+    await sleep(500); if (!ok()) return;
+    bubble($('#vw'), 'Demonstração · 3 de 6', 'A citação abre a gravação no minuto exato, com a transcrição e quem está falando.', 'esq');
+    await sleep(P[2]); if (!ok()) return;
+    bubble($('#form'), 'Demonstração · 4 de 6', 'E se a informação não estiver no acervo?');
+    if (!await digitar('Qual o valor do IPTU da minha casa?', ok)) return;
+    await sleep(400); if (!ok()) return;
+    await buscar($('#q').value); if (!ok()) return;
+    bubble($('#ansCard'), 'Demonstração · 4 de 6', 'Ela avisa que não encontrou, em vez de inventar uma resposta.');
+    await sleep(P[1]); if (!ok()) return;
+    setPerfil('publico', false);
+    bubble($('.perfil'), 'Demonstração · 5 de 6', 'Agora com o perfil de um servidor de outro setor, que só vê documentos públicos…');
+    await sleep(2800); if (!ok()) return;
+    if (!await digitar(SUGESTOES[0].q, ok)) return;
+    await buscar($('#q').value); if (!ok()) return;
+    bubble($('#ansCard'), 'Demonstração · 5 de 6', 'A mesma pergunta não encontra nada: a ata e a gravação são restritas. A busca respeita os níveis de acesso do SEI.');
+    await sleep(P[4]); if (!ok()) return;
+    setPerfil('restrito', false); irPara('auditoria'); await sleep(300); if (!ok()) return;
+    bubble($('#audTable'), 'Demonstração · 6 de 6', 'Cada consulta fica registrada: quem, quando, com qual perfil e o que foi aberto.');
+    await sleep(P[5]); if (!ok()) return;
+    irPara('buscar'); home(); $('#q').value = '';
+    bubble($('#form'), 'Sua vez', 'Faça uma pergunta ao acervo ou escolha um exemplo abaixo.');
+    await sleep(3800);
+  } finally { if (ok()) stopTour(); }
+}
+
+/* ---------- eventos ---------- */
+$('#form').addEventListener('submit', e => { e.preventDefault(); buscar($('#q').value); });
+$('#perfil').addEventListener('change', e => setPerfil(e.target.value));
+$('#periodo').addEventListener('change', e => { S.periodo = e.target.value; if (S.query && S.res && S.res.tipo !== 'item') buscar(S.query); });
+document.addEventListener('pointerdown', e => { if (S.touring && !e.target.closest('#bub, #btnDemo')) stopTour(); }, true);
+document.addEventListener('click', e => {
+  const t = e.target; let el;
+  if (t.closest('.bub .stop')) { stopTour(); return; }
+  if ((el = t.closest('#btnDemo'))) { S.touring ? stopTour() : tour(); return; }
+  if ((el = t.closest('#btnSobre'))) { abrirSobre(); return; }
+  if (t.closest('#sobreX') || (t.closest('#sobre') && !t.closest('.box'))) { fecharSobre(); return; }
+  if ((el = t.closest('#home'))) { irPara('buscar'); $('#q').value = ''; home(); return; }
+  if ((el = t.closest('nav.tabs [data-v]'))) { irPara(el.dataset.v); return; }
+  if ((el = t.closest('[data-v-go]'))) { irPara(el.dataset.vGo); return; }
+  if ((el = t.closest('[data-q]'))) { $('#q').value = el.dataset.q; buscar(el.dataset.q); return; }
+  if ((el = t.closest('[data-code]'))) { $('#q').value = el.dataset.code; buscar(el.dataset.code); return; }
+  if ((el = t.closest('[data-tipo]'))) { setTipo(el.dataset.tipo); return; }
+  if ((el = t.closest('#limpar'))) { setTipo('todas', true); $('#periodo').value = 'todos'; S.periodo = 'todos'; buscar(S.query); return; }
+  if ((el = t.closest('.cite'))) { abrirSrc(el.dataset.src); return; }
+  if ((el = t.closest('.cp'))) { copiarRef(el.closest('.sc')); return; }
+  if ((el = t.closest('.sc-open'))) { const sc = el.closest('.sc'); if (sc.dataset.src) abrirSrc(sc.dataset.src); else abrirItem(sc.dataset.item, false); return; }
+  if ((el = t.closest('.star'))) { avaliar(+el.dataset.n); return; }
+  if ((el = t.closest('[data-open]'))) { abrirItem(el.dataset.open, true); return; }
+  if ((el = t.closest('[data-nota]'))) { toast(BY[el.dataset.nota].nota); return; }
+  if ((el = t.closest('[data-rv]'))) { revisao(el.dataset.rv, el.dataset.act); return; }
+  if (!S.vw) return;
+  if (t.closest('#vwx')) { fecharViewer(); return; }
+  if (t.closest('#pprev')) { mudarPagina(-1); return; }
+  if (t.closest('#pnext')) { mudarPagina(1); return; }
+  if ((el = t.closest('[data-mode]'))) { S.vw.mode = el.dataset.mode; renderVw(); return; }
+  if (t.closest('#bsum')) { S.vw.sum = !S.vw.sum; if (S.vw.sum) audit('Resumo automático', BY[S.vw.id].titulo, 'Gerado · marcado como automático'); renderVw(); return; }
+  if ((el = t.closest('[data-goto-p]'))) { S.vw.p = +el.dataset.gotoP; S.vw.mode = 'img'; renderVw(); return; }
+  if ((el = t.closest('[data-goto-t]'))) { seek(+el.dataset.gotoT, true); return; }
+  if (t.closest('#pp, #big')) { togglePlay(); return; }
+  if ((el = t.closest('#spd'))) { S.pl.speed = S.pl.speed === 1 ? 2 : S.pl.speed === 2 ? 4 : 1; el.textContent = S.pl.speed + '×'; return; }
+  if ((el = t.closest('.tr'))) { seek(+el.dataset.t, true); return; }
+  if ((el = t.closest('#bar'))) { const r = el.getBoundingClientRect(); seek((e.clientX - r.left) / r.width * BY[S.vw.id].dur, false); return; }
+  if (t.closest('#bhash')) { conferir(); return; }
+});
+document.addEventListener('keydown', e => {
+  if (S.touring && e.key !== 'Tab') { e.preventDefault(); stopTour(); return; }
+  if (e.key === 'Escape') { if (!$('#sobre').hidden) fecharSobre(); else if (S.vw) fecharViewer(); return; }
+  const a = document.activeElement, digitando = a && (/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) || a.isContentEditable);
+  if (digitando || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (e.key === '/') { e.preventDefault(); irPara('buscar'); $('#q').focus(); }
+  else if (e.key === 'd' || e.key === 'D') tour();
+  else if (e.key === ' ' && S.vw && BY[S.vw.id].tipo === 'video' && !(a && a.tagName === 'BUTTON')) { e.preventDefault(); togglePlay(); }
+});
+
+/* ---------- início ---------- */
+(async () => {
+  $('#pnote').textContent = `A busca só considera itens ${niveisTxt()}.`;
+  semear(); S.novos = 0; home();
+  for (const it of ITENS) S.hash[it.id] = await digest(conteudo(it));
+  // links diretos: ?perfil=publico|restrito|sigiloso · ?q=pergunta (&fonte=a|b) · ?v=acervo|auditoria · ?demo
+  const P = new URLSearchParams(location.search);
+  if (PERFIS[P.get('perfil')]) { S.perfil = P.get('perfil'); $('#perfil').value = S.perfil; $('#pnote').textContent = `A busca só considera itens ${niveisTxt()}.`; }
+  if (P.get('q')) { await buscar(P.get('q')); if (P.get('fonte')) abrirSrc(P.get('fonte')); }
+  if (['acervo', 'auditoria'].includes(P.get('v'))) irPara(P.get('v'));
+  if (P.has('demo')) setTimeout(tour, 800);
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,30 @@
+# Ambientes virtuais Python
+.venv/
+venv/
+env/
+app/.venv/
+
+# Cache Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+
+# Dados locais, áudios, banco SQLite e exportações (privacidade/LGPD)
+app/data/
+*.db
+*.db-wal
+*.db-shm
+*.sqlite3
+
+# Backups antigos da apresentação
+versao_anterior/
+
+# Sistema operacional e editores
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/
+*.log
+.env
