@@ -33,7 +33,7 @@ def main() -> None:
         import ctranslate2
 
         cuda_count = ctranslate2.get_cuda_device_count()
-        print(f"CTranslate2 CUDA     : {'OK (' + str(cuda_count) + ' GPU)' if cuda_count > 0 else 'Indisponível (usará CPU int8)'}")
+        print(f"CUDA (detecção apenas, valide com fala) : {'OK (' + str(cuda_count) + ' GPU)' if cuda_count > 0 else 'Indisponível (usará CPU int8)'}")
     except Exception as exc:
         print(f"CTranslate2          : Erro ao importar ({exc})")
 

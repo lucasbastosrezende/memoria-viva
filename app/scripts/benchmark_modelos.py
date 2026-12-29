@@ -9,6 +9,8 @@ Gera um relatório comparativo em app/data/benchmark_relatorio.md.
 from __future__ import annotations
 
 import argparse
+import re
+import json
 import sys
 from datetime import datetime
 from pathlib import Path
@@ -75,9 +77,9 @@ def score_ata(ata_text: str) -> dict[str, object]:
     low = ata_text.lower()
     checks = {
         "cabecalho_pvh": "porto velho" in low and "dgeo" in low,
-        "menciona_14_quadras": "14" in low or "quatorze" in low,
+        "menciona_14_quadras": bool(re.search(r"\b(14|quatorze|catorze)\s+quadras\b", low)),
         "menciona_sirgas": "sirgas" in low,
-        "menciona_prazo_jan": "15" in low or "quinze" in low,
+        "menciona_prazo_jan": bool(re.search(r"\b(?:(?:15|quinze)\s+(?:de\s+)?janeiro\s+(?:de\s+)?2027|15[/-]01[/-]2027)\b", low)),
         "menciona_revisao_humana": "revisão humana" in low or "revisao humana" in low,
         "tem_encaminhamentos": "encaminhamento" in low,
         "sinaliza_dado_ausente": "[a confirmar]" in low,  # horário de encerramento não foi dito!
@@ -133,6 +135,7 @@ def main() -> None:
                 "ata_tps": r_ata["meta"]["tokens_por_segundo"],
                 "score": f"{sc['pontos']}/{sc['max_pontos']}",
                 "pontos": sc["pontos"],
+                "resumo": r_sum["resumo"],
                 "ata_texto": r_ata["ata_texto"],
                 "detalhes": sc["detalhes"],
             }
@@ -155,9 +158,11 @@ def main() -> None:
         f"- **GPU:** {hw.get('gpu_nome') or 'Sem GPU'} ({hw.get('vram_total_gb')} GB VRAM)",
         f"- **CPU / RAM:** {hw.get('cpu_cores_fisicos')}C/{hw.get('cpu_cores_logicos')}T · {hw.get('ram_total_gb')} GB RAM",
         "",
-        "## Ranking Comparativo",
+        "## Comparação em uma reunião fictícia",
+        "A pontuação mede termos na ata. Confira manualmente os fatos, prazos, responsáveis e o resumo. "
+        "O tempo inclui a carga do modelo. A velocidade mede só a geração.",
         "",
-        "| Pos. | Modelo | Checklist Fidelidade | Tempo Resumo | Vel. Resumo | Tempo Ata | Vel. Ata |",
+        "| Pos. | Modelo | Termos encontrados | Tempo Resumo | Vel. Resumo | Tempo Ata | Vel. Ata |",
         "|---|---|---|---|---|---|---|",
     ]
     for idx, r in enumerate(results, start=1):
@@ -172,10 +177,14 @@ def main() -> None:
     for r in results:
         if r["ok"]:
             lines.append(f"### Modelo: `{r['model']}` (Checklist: {r['score']})\n")
+            lines.append("Itens ausentes — " + (", ".join(k for k,v in r["detalhes"].items() if not v) or "nenhum"))
+            lines.append("\nResumo gerado\n\n" + json.dumps(r["resumo"], ensure_ascii=False, indent=2) + "\n")
             lines.append("```text\n" + r["ata_texto"] + "\n```\n")
 
     report_path.write_text("\n".join(lines), encoding="utf-8")
     print(f"\nRelatório salvo em: {report_path}")
+    if not any(r["ok"] for r in results):
+        sys.exit(1)
 
 
 if __name__ == "__main__":

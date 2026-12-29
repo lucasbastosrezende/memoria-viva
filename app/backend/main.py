@@ -13,7 +13,10 @@ from pathlib import Path
 from typing import Any
 
 from fastapi import FastAPI, File, Form, HTTPException, Query, UploadFile
-from fastapi.middleware.cors import CORSMiddleware
+from fastapi import Request
+from fastapi.responses import JSONResponse
+from starlette.middleware.trustedhost import TrustedHostMiddleware
+from starlette.concurrency import run_in_threadpool
 from fastapi.responses import FileResponse, PlainTextResponse
 from fastapi.staticfiles import StaticFiles
 
@@ -65,13 +68,16 @@ app = FastAPI(
     version="1.0.0",
 )
 
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=["*"],
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
-)
+app.add_middleware(TrustedHostMiddleware, allowed_hosts=["localhost", "127.0.0.1", "[::1]", "testserver"])
+
+
+@app.middleware("http")
+async def local_only(request: Request, call_next):
+    # A interface é servida pela própria API. Sites externos não precisam acessá-la.
+    origin = request.headers.get("origin")
+    if origin and origin != str(request.base_url).rstrip("/"):
+        return JSONResponse({"detail": "Origem não permitida."}, status_code=403)
+    return await call_next(request)
 
 
 @app.on_event("startup")
@@ -205,11 +211,19 @@ def get_reuniao(reuniao_id: int) -> dict[str, Any]:
 
 @app.patch("/api/reunioes/{reuniao_id}")
 def update_reuniao(reuniao_id: int, payload: ReuniaoUpdate) -> dict[str, Any]:
-    _get_reuniao_or_404(reuniao_id)
-    updates = payload.model_dump(exclude_unset=True)
+    atual = _get_reuniao_or_404(reuniao_id)
+    updates = payload.model_dump(exclude_unset=True, exclude_none=True)
+    updates = {key: val for key, val in updates.items() if val != atual.get(key)}
+    if "nivel_acesso" in updates and not can_access(atual["nivel_acesso"], updates["nivel_acesso"]):
+        raise HTTPException(409, "Crie outra reunião para publicar uma versão menos restrita.")
     if not updates:
         return get_reuniao(reuniao_id)
 
+    # A aprovação vale somente para o texto e os metadados revisados.
+    if updates.keys() - {"ata_texto"}:
+        updates["resumo_json"] = None
+    if atual.get("revisada_em") or "ata_texto" in updates:
+        updates.update(status="rascunho", revisada_por=None, revisada_em=None)
     updates["atualizado_em"] = now_iso()
     cols = ", ".join(f"{k} = ?" for k in updates.keys())
     vals = list(updates.values()) + [reuniao_id]
@@ -244,30 +258,47 @@ def delete_reuniao(reuniao_id: int) -> dict[str, Any]:
 
 @app.post("/api/reunioes/{reuniao_id}/audio")
 async def upload_audio(reuniao_id: int, file: UploadFile = File(...)) -> dict[str, Any]:
-    _get_reuniao_or_404(reuniao_id)
+    if _get_reuniao_or_404(reuniao_id).get("audio_path"):
+        raise HTTPException(409, "Já existe áudio nesta reunião. Crie outra para a nova gravação.")
     orig_name = file.filename or "gravacao.webm"
     ext = Path(orig_name).suffix.lower() or ".webm"
-    raw_path = AUDIOS_DIR / f"reuniao_{reuniao_id}_{uuid.uuid4().hex[:8]}{ext}"
+    if ext not in {".wav", ".webm", ".mp3", ".mp4", ".m4a", ".ogg", ".oga", ".opus", ".mkv",
+                   ".flac", ".mov", ".avi", ".mpeg", ".aac", ".wma", ".vob", ".mpga", ".m4v"}:
+        raise HTTPException(400, "Formato inválido. Envie um arquivo de áudio ou vídeo.")
+    raw_path = AUDIOS_DIR / f"reuniao_{reuniao_id}_{uuid.uuid4().hex}{ext}"
 
-    content = await file.read()
-    if not content:
-        raise HTTPException(status_code=400, detail="Arquivo de áudio vazio.")
-    raw_path.write_bytes(content)
-
-    sha = sha256_file(raw_path)
-    duracao = get_audio_duration(raw_path)
-
-    with get_conn() as conn:
-        conn.execute(
-            """
-            UPDATE reunioes
-            SET audio_path = ?, audio_original_name = ?, audio_sha256 = ?,
-                duracao_segundos = ?, status = CASE WHEN status = 'rascunho' THEN 'audio_salvo' ELSE status END,
-                atualizado_em = ?
-            WHERE id = ?
-            """,
-            (str(raw_path), orig_name, sha, duracao, now_iso(), reuniao_id),
-        )
+    try:
+        # Gravações longas não devem ocupar uma segunda cópia inteira na RAM.
+        with raw_path.open("xb") as dest:
+            while block := await file.read(1024 * 1024):
+                dest.write(block)
+        if not raw_path.stat().st_size:
+            raise HTTPException(400, "Arquivo de áudio vazio.")
+        try:
+            import av
+            with av.open(str(raw_path), options={"protocol_whitelist": "file,pipe"}) as media:
+                if not media.streams.audio:
+                    raise ValueError
+        except (ValueError, OSError) as exc:
+            raise HTTPException(400, "Arquivo sem áudio reconhecível.") from exc
+        sha = await run_in_threadpool(sha256_file, raw_path)
+        duracao = await run_in_threadpool(get_audio_duration, raw_path)
+        with get_conn() as conn:
+            result = conn.execute(
+                """
+                UPDATE reunioes
+                SET audio_path = ?, audio_original_name = ?, audio_sha256 = ?, duracao_segundos = ?,
+                    status = CASE WHEN status = 'transcrita' THEN status ELSE 'audio_salvo' END,
+                    revisada_por = NULL, revisada_em = NULL, atualizado_em = ?
+                WHERE id = ? AND audio_path IS NULL
+                """,
+                (str(raw_path), orig_name, sha, duracao, now_iso(), reuniao_id),
+            )
+            if not result.rowcount:
+                raise HTTPException(409, "Reunião removida ou áudio já salvo.")
+    except Exception:
+        raw_path.unlink(missing_ok=True)
+        raise
 
     log_audit(
         "anexar_audio",
@@ -284,6 +315,14 @@ def stream_audio(reuniao_id: int) -> FileResponse:
     if not audio_path or not Path(audio_path).exists():
         raise HTTPException(status_code=404, detail="Esta reunião não possui arquivo de áudio salvo.")
     return FileResponse(path=audio_path, filename=reuniao.get("audio_original_name") or Path(audio_path).name)
+
+
+def _transcribe(path: Path, **opts: Any) -> dict[str, Any]:
+    try:
+        return whisper_service.transcribe_file(path, **opts)
+    except Exception as exc:
+        logger.exception("Falha na transcrição")
+        raise HTTPException(503, "Falha no Whisper. Confira o áudio, o download do modelo e a memória disponível.") from exc
 
 
 @app.post("/api/reunioes/{reuniao_id}/chunk")
@@ -315,8 +354,8 @@ async def transcribe_live_chunk(
             except Exception as exc:
                 logger.warning("Conversão de chunk falhou (%s), tentando áudio bruto.", exc)
 
-        result = whisper_service.transcribe_file(
-            target_audio,
+        result = await run_in_threadpool(
+            _transcribe, target_audio,
             whisper_model=whisper_model,
             language="pt",
             offset_seconds=offset_seconds,
@@ -327,6 +366,9 @@ async def transcribe_live_chunk(
         new_segments = result["segmentos"]
         if new_segments:
             with get_conn() as conn:
+                conn.execute("BEGIN IMMEDIATE")
+                if conn.execute("SELECT audio_path FROM reunioes WHERE id=?", (reuniao_id,)).fetchone()[0]:
+                    raise HTTPException(409, "Gravação encerrada. Use a transcrição completa.")
                 max_ordem = conn.execute(
                     "SELECT COALESCE(MAX(ordem), -1) FROM segmentos WHERE reuniao_id = ?",
                     (reuniao_id,),
@@ -348,7 +390,7 @@ async def transcribe_live_chunk(
                         ),
                     )
                 conn.execute(
-                    "UPDATE reunioes SET whisper_model = ?, status = 'transcrita', atualizado_em = ? WHERE id = ?",
+                    "UPDATE reunioes SET whisper_model = ?, status = 'transcrita', resumo_json = NULL, revisada_por = NULL, revisada_em = NULL, atualizado_em = ? WHERE id = ?",
                     (result["modelo"], now_iso(), reuniao_id),
                 )
 
@@ -381,6 +423,8 @@ def transcribe_reuniao(reuniao_id: int, payload: TranscribeRequest) -> dict[str,
         raise HTTPException(status_code=400, detail="Anexe ou grave um áudio antes de transcrever.")
 
     raw_path = Path(audio_path_str)
+    if reuniao["audio_sha256"] and sha256_file(raw_path) != reuniao["audio_sha256"]:
+        raise HTTPException(409, "O áudio mudou desde a gravação. Verifique o original.")
     wav_temp = CHUNKS_DIR / f"full_{reuniao_id}_{uuid.uuid4().hex[:8]}.wav"
 
     try:
@@ -391,7 +435,7 @@ def transcribe_reuniao(reuniao_id: int, payload: TranscribeRequest) -> dict[str,
             except Exception as exc:
                 logger.warning("Conversão FFmpeg falhou (%s); transcrevendo arquivo original.", exc)
 
-        result = whisper_service.transcribe_file(
+        result = _transcribe(
             target,
             whisper_model=payload.whisper_model,
             language=payload.language,
@@ -399,6 +443,8 @@ def transcribe_reuniao(reuniao_id: int, payload: TranscribeRequest) -> dict[str,
             beam_size=5,
         )
 
+        if not result["segmentos"]:
+            raise HTTPException(422, "Nenhuma fala detectada. A transcrição anterior foi preservada.")
         with get_conn() as conn:
             conn.execute("DELETE FROM segmentos WHERE reuniao_id = ?", (reuniao_id,))
             for seg in result["segmentos"]:
@@ -421,7 +467,7 @@ def transcribe_reuniao(reuniao_id: int, payload: TranscribeRequest) -> dict[str,
             conn.execute(
                 """
                 UPDATE reunioes
-                SET whisper_model = ?, duracao_segundos = ?, status = 'transcrita', atualizado_em = ?
+                SET whisper_model = ?, duracao_segundos = ?, status = 'transcrita', resumo_json = NULL, revisada_por = NULL, revisada_em = NULL, atualizado_em = ?
                 WHERE id = ?
                 """,
                 (f"{result['modelo']} ({result['device']})", dur, now_iso(), reuniao_id),
@@ -530,8 +576,13 @@ def generate_ata(reuniao_id: int, payload: GenerateAtaRequest) -> dict[str, Any]
             (reuniao_id,),
         ).fetchall()
 
-    atas_ref = [dict(r) for r in ref_rows]
-    approved_others = [row_to_dict(r) for r in other_reunioes if r]
+    # O nível do documento de destino limita inclusive as referências automáticas.
+    nivel = reuniao["nivel_acesso"]
+    atas_ref = [dict(r) for r in ref_rows if can_access(r["nivel_acesso"], nivel)]
+    if payload.referencia_ids and set(payload.referencia_ids) - {r["id"] for r in atas_ref}:
+        raise HTTPException(403, "Referência indisponível para o nível desta reunião.")
+    approved_others = [dict(r) for r in other_reunioes
+                       if r["revisada_em"] and r["revisada_por"] and can_access(r["nivel_acesso"], nivel)]
 
     query_for_refs = f"{reuniao['titulo']} {reuniao.get('setor', '')} {reuniao.get('pauta', '')}"
     referencias = select_reference_atas(
@@ -560,7 +611,7 @@ def generate_ata(reuniao_id: int, payload: GenerateAtaRequest) -> dict[str, Any]
         conn.execute(
             """
             UPDATE reunioes
-            SET ata_texto = ?, llm_model = ?, status = 'ata_gerada', atualizado_em = ?
+            SET ata_texto = ?, llm_model = ?, status = 'ata_gerada', revisada_por = NULL, revisada_em = NULL, atualizado_em = ?
             WHERE id = ?
             """,
             (res["ata_texto"], res["meta"]["model"], now_iso(), reuniao_id),
@@ -581,6 +632,8 @@ def generate_ata(reuniao_id: int, payload: GenerateAtaRequest) -> dict[str, Any]
 @app.post("/api/reunioes/{reuniao_id}/aprovar")
 def approve_ata(reuniao_id: int, payload: ApproveAtaRequest) -> dict[str, Any]:
     reuniao = _get_reuniao_or_404(reuniao_id)
+    if len(payload.revisada_por.strip()) < 2:
+        raise HTTPException(422, "Informe o nome do revisor.")
     ata_texto = payload.ata_texto if payload.ata_texto is not None else reuniao.get("ata_texto", "")
     if not (ata_texto or "").strip():
         raise HTTPException(status_code=400, detail="Não é possível aprovar uma ata vazia.")
@@ -606,10 +659,17 @@ def approve_ata(reuniao_id: int, payload: ApproveAtaRequest) -> dict[str, Any]:
     return get_reuniao(reuniao_id)
 
 
+def _approved(reuniao_id: int) -> dict[str, Any]:
+    r = _get_reuniao_or_404(reuniao_id)
+    if not (r["status"] == "revisada" and r["revisada_em"] and (r["revisada_por"] or "").strip()):
+        raise HTTPException(409, "Aprove esta versão antes de exportar.")
+    return r
+
+
 @app.get("/api/reunioes/{reuniao_id}/export/docx")
 def export_docx(reuniao_id: int) -> FileResponse:
-    reuniao = _get_reuniao_or_404(reuniao_id)
-    fname = _safe_filename(f"Ata_{reuniao_id}_{reuniao['titulo']}.docx")
+    reuniao = _approved(reuniao_id)
+    fname = _safe_filename(f"Ata_{reuniao_id}_{reuniao['titulo'][:90]}.docx")
     out_path = EXPORTS_DIR / fname
     export_ata_to_docx(reuniao, out_path)
     log_audit("exportar_docx", f"Ata exportada para Word (.docx): {fname}", reuniao_id=reuniao_id)
@@ -622,9 +682,10 @@ def export_docx(reuniao_id: int) -> FileResponse:
 
 @app.get("/api/reunioes/{reuniao_id}/export/md")
 def export_md(reuniao_id: int) -> PlainTextResponse:
-    reuniao = _get_reuniao_or_404(reuniao_id)
+    reuniao = _approved(reuniao_id)
     texto = reuniao.get("ata_texto") or ""
-    fname = _safe_filename(f"Ata_{reuniao_id}_{reuniao['titulo']}.md")
+    fname = _safe_filename(f"Ata_{reuniao_id}_{reuniao['titulo'][:90]}.md")
+    log_audit("exportar_md", fname, reuniao_id=reuniao_id)
     return PlainTextResponse(
         content=texto,
         headers={"Content-Disposition": f'attachment; filename="{fname}"'},
@@ -647,7 +708,7 @@ def list_atas_referencia() -> list[dict[str, Any]]:
 
 @app.post("/api/atas-referencia")
 def create_ata_referencia(payload: AtaReferenciaCreate) -> dict[str, Any]:
-    sha = sha256_bytes(payload.conteudo.encode("utf-8"))
+    sha = sha256_bytes(payload.conteudo.strip().encode("utf-8"))
     with get_conn() as conn:
         cur = conn.execute(
             """

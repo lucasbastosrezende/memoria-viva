@@ -77,6 +77,16 @@ def init_db() -> None:
 
             CREATE INDEX IF NOT EXISTS idx_segmentos_reuniao ON segmentos(reuniao_id, inicio);
 
+            -- Tanto a edição individual quanto a troca em lote de locutor alteram a fonte.
+            CREATE TRIGGER IF NOT EXISTS revisar_apos_edicao
+            AFTER UPDATE OF texto, locutor ON segmentos
+            WHEN OLD.texto IS NOT NEW.texto OR OLD.locutor IS NOT NEW.locutor
+            BEGIN
+                UPDATE reunioes SET resumo_json = NULL, revisada_por = NULL,
+                    revisada_em = NULL, status = 'transcrita', atualizado_em = datetime('now','localtime')
+                WHERE id = NEW.reuniao_id;
+            END;
+
             CREATE TABLE IF NOT EXISTS atas_referencia (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
                 titulo TEXT NOT NULL,

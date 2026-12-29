@@ -24,7 +24,8 @@ logger = logging.getLogger("memoria_viva.transcriber")
 
 class WhisperService:
     def __init__(self) -> None:
-        self._lock = threading.Lock()
+        self._lock = threading.RLock()
+        self._cpu_only = False
         self._model = None
         self._loaded_model_name: str | None = None
         self._loaded_device: str | None = None
@@ -38,6 +39,8 @@ class WhisperService:
         return name
 
     def _resolve_device_and_compute(self) -> tuple[str, str]:
+        if self._cpu_only:
+            return "cpu", "int8"
         device = DEFAULT_WHISPER_DEVICE
         compute = DEFAULT_WHISPER_COMPUTE
 
@@ -67,6 +70,11 @@ class WhisperService:
         return device, compute
 
     def _ensure_loaded(self, model_name: str) -> tuple[Any, str, str]:
+        # As bibliotecas CUDA opcionais ficam dentro da venv, sem alterar o PATH do Windows.
+        import sys
+        if os.name == "nt" and not getattr(self, "_dll_dirs", None):
+            folders = (Path(sys.prefix) / "Lib/site-packages/nvidia").glob("*/bin")
+            self._dll_dirs = [os.add_dll_directory(str(d)) for d in folders if d.is_dir()]
         from faster_whisper import WhisperModel
 
         device, compute = self._resolve_device_and_compute()
@@ -94,7 +102,8 @@ class WhisperService:
             self._loaded_compute = compute
             return self._model, device, compute
         except Exception as exc:
-            if device == "cuda":
+            if device == "cuda" and isinstance(exc, (RuntimeError, OSError)):
+                self._cpu_only = True
                 logger.warning(
                     "Falha ao inicializar CUDA no faster-whisper (%s). Usando fallback CPU int8.",
                     exc,
@@ -112,6 +121,10 @@ class WhisperService:
             raise
 
     def unload(self) -> None:
+        with self._lock:
+            self._release()
+
+    def _release(self) -> None:
         """Libera memória RAM/VRAM ocupada pelo Whisper (útil antes de rodar LLMs 24B-32B)."""
         if self._model is not None:
             del self._model
@@ -151,33 +164,20 @@ class WhisperService:
 
         with self._lock:
             model, device, compute = self._ensure_loaded(model_name)
-            segments_iter, info = model.transcribe(
-                str(audio_path),
-                language=language or "pt",
-                beam_size=beam_size,
-                vad_filter=True,
-                vad_parameters={"min_silence_duration_ms": 500},
-                condition_on_previous_text=False,
-            )
-
-            segments: list[dict[str, Any]] = []
-            for idx, seg in enumerate(segments_iter):
-                text = (seg.text or "").strip()
-                if not text:
-                    continue
-                segments.append(
-                    {
-                        "ordem": idx,
-                        "inicio": round(float(seg.start) + offset_seconds, 2),
-                        "fim": round(float(seg.end) + offset_seconds, 2),
-                        "locutor": "Participante",
-                        "texto": text,
-                        "confianca": round(float(getattr(seg, "avg_logprob", -0.3)), 3),
-                    }
-                )
-
-            if unload_after:
+            try:
+                segments, info = self._decode(model, audio_path, language, beam_size, offset_seconds)
+            except RuntimeError as exc:
+                if device != "cuda" or not any(k in str(exc).lower() for k in ("cuda", "cublas", "cudnn", "gpu")):
+                    raise
+                logger.warning("CUDA falhou durante a transcrição (%s). Repetindo na CPU.", exc)
+                self._cpu_only = True
+                del model
                 self.unload()
+                model, device, compute = self._ensure_loaded(model_name)
+                segments, info = self._decode(model, audio_path, language, beam_size, offset_seconds)
+            finally:
+                if unload_after:
+                    self.unload()
 
         elapsed = round(time.perf_counter() - t0, 2)
         return {
@@ -189,6 +189,35 @@ class WhisperService:
             "tempo_processamento_s": elapsed,
             "segmentos": segments,
         }
+
+    @staticmethod
+    def _decode(model, audio_path, language, beam_size, offset_seconds):
+        segments_iter, info = model.transcribe(
+            str(audio_path),
+            language=language or "pt",
+            beam_size=beam_size,
+            vad_filter=True,
+            vad_parameters={"min_silence_duration_ms": 500},
+            condition_on_previous_text=False,
+        )
+
+        segments: list[dict[str, Any]] = []
+        for idx, seg in enumerate(segments_iter):
+            text = (seg.text or "").strip()
+            if not text:
+                continue
+            segments.append(
+                {
+                    "ordem": idx,
+                    "inicio": round(float(seg.start) + offset_seconds, 2),
+                    "fim": round(float(seg.end) + offset_seconds, 2),
+                    "locutor": "Participante",
+                    "texto": text,
+                    "confianca": round(float(getattr(seg, "avg_logprob", -0.3)), 3),
+                }
+            )
+
+        return segments, info
 
 
 whisper_service = WhisperService()

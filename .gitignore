@@ -28,3 +28,6 @@ desktop.ini
 .idea/
 *.log
 .env
+
+# Pacote de transferência gerado por git archive
+/Memoria-Viva-piloto*.zip

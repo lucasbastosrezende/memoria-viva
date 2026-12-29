@@ -7,13 +7,16 @@
     currentReuniao: null,
     currentSubtab: "transcricao",
     atasRef: [],
+    drafts: new Map(),
     // Gravação ao vivo
     recording: false,
     paused: false,
     mediaStream: null,
     fullRecorder: null,
     fullChunks: [],
-    liveInterval: null,
+    liveJobs: new Set(),
+    saving: false,
+    starting: false,
     liveRecorder: null,
     liveChunkOffset: 0,
     recStartMs: 0,
@@ -263,8 +266,10 @@
   }
 
   async function selectReuniao(id, jumpToSec = null) {
+    if (state.recording || state.starting || state.saving) return toast("Encerre e salve a gravação primeiro.");
     try {
       const data = await api(`/api/reunioes/${id}`);
+      if (state.recording || state.starting || state.saving) return;
       state.currentReuniao = data;
       renderMeetingList();
       renderMeetingDetail();
@@ -289,6 +294,7 @@
     ]).map(w => `<option value="${esc(w.id)}">${esc(w.nome)} (${w.vram_gb || "?"} GB)</option>`).join("");
 
     const hasAudio = Boolean(r.audio_path);
+    const previousWhisper = $("#whisperModelSelect")?.value;
     const segs = r.segmentos || [];
 
     $("#meetingDetailArea").innerHTML = `
@@ -400,6 +406,11 @@
       </div>
     `;
 
+    if (previousWhisper) $("#whisperModelSelect").value = previousWhisper;
+    if (hasAudio) {
+      $("#btnRecMic").disabled = $("#btnRecScreen").disabled = true;
+      $("#audioUploadInput").parentElement.hidden = true;
+    }
     bindMeetingEvents(r);
     renderSubtabContent(r);
   }
@@ -427,9 +438,11 @@
     });
 
     $("#btnDeleteReuniao").addEventListener("click", async () => {
+      if (state.recording || state.starting || state.saving) return toast("Finalize a gravação primeiro.");
       if (!confirm(`Excluir a reunião "${r.titulo}" e sua gravação?`)) return;
       try {
         await api(`/api/reunioes/${r.id}`, { method: "DELETE" });
+        state.drafts.delete(r.id);
         state.currentReuniao = null;
         toast("Reunião excluída.");
         await loadReunioes();
@@ -462,6 +475,7 @@
     });
 
     $("#btnTranscribeFull").addEventListener("click", async () => {
+      if (r.segmentos?.some(s => s.editado) && !confirm("A nova transcrição substituirá as falas editadas. Continuar?")) return;
       const btn = $("#btnTranscribeFull");
       const whisper_model = $("#whisperModelSelect").value;
       const unload_after = $("#chkUnloadAfter").checked;
@@ -569,11 +583,16 @@
         const locutor = $(".seg-speaker", row).value;
         const texto = $(".seg-text", row).value;
         try {
-          await api(`/api/segmentos/${segId}`, {
+          const saved = await api(`/api/segmentos/${segId}`, {
             method: "PATCH",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ locutor, texto }),
           });
+          const original = r.segmentos.find(seg => seg.id === segId);
+          if (original && (original.locutor !== saved.locutor || original.texto !== saved.texto)) {
+            Object.assign(original, saved);
+            Object.assign(r, { resumo: null, revisada_por: null, revisada_em: null, status: "transcrita" });
+          }
         } catch (err) {
           toast("Erro ao salvar trecho: " + err.message, "err");
         }
@@ -646,7 +665,8 @@
       try { state.atasRef = await api("/api/atas-referencia"); } catch {}
     }
 
-    const checksHtml = state.atasRef.map(a => `
+    const levels = ["publico", "restrito", "sigiloso"];
+    const checksHtml = state.atasRef.filter(a => levels.indexOf(a.nivel_acesso) <= levels.indexOf(r.nivel_acesso)).map(a => `
       <label class="ref-check">
         <input type="checkbox" class="ata-ref-chk" value="${a.id}">
         <span>${esc(a.titulo)}</span>
@@ -662,7 +682,7 @@
 
       <div class="box-soft" style="margin-bottom:12px">
         <h4>Atas anteriores usadas como modelo de estrutura e estilo</h4>
-        <p class="muted">Marque as atas que deseja usar como referência ou deixe desmarcado para seleção automática por similaridade:</p>
+        <p class="muted">Marque até três atas que deseja usar como referência ou deixe desmarcado para seleção automática por similaridade:</p>
         <div class="ref-checks">${checksHtml || "<span class='muted'>Nenhuma ata de referência cadastrada.</span>"}</div>
         <div class="row-gap mt-12">
           <input class="input" id="ataExtraInstr" style="flex:1;min-width:240px" placeholder="Instruções extras opcionais (ex.: destacar o encaminhamento para a SMTI)">
@@ -685,9 +705,21 @@
       </div>
     `;
 
+    // O fim da gravação redesenha a tela. Preserve o texto digitado durante a reunião.
+    if (state.drafts.has(r.id)) $("#ataEditor").value = state.drafts.get(r.id);
+    $("#ataEditor").addEventListener("input", e => state.drafts.set(r.id, e.target.value));
+    const refreshExports = () => {
+      const approved = r.status === "revisada" && r.revisada_em && $("#ataEditor").value === r.ata_texto;
+      $$("a[href*='/export/']", box).forEach(a => { a.hidden = !approved; });
+      if (!approved) $(".ai-notice", box).textContent = "Revise e aprove esta versão para liberar a exportação.";
+    };
+    $("#ataEditor").addEventListener("input", refreshExports);
+    refreshExports();
     $("#btnGerarAta").addEventListener("click", async () => {
+      if ($("#ataEditor").value.trim() && !confirm("A nova minuta substituirá o texto atual. Continuar?")) return;
       const btn = $("#btnGerarAta");
       const checked = $$(".ata-ref-chk:checked", box).map(c => Number(c.value));
+      if (checked.length > 3) return toast("Selecione até três referências.", "err");
       const instrucoes_extras = $("#ataExtraInstr").value.trim();
       btn.disabled = true;
       btn.textContent = "Redigindo ata com IA local...";
@@ -701,6 +733,7 @@
             instrucoes_extras,
           }),
         });
+        state.drafts.delete(r.id);
         state.currentReuniao = updated;
         const m = updated.llm_meta || {};
         toast(`Minuta de ata gerada em ${m.elapsed_s || 0}s (${m.model}, ${m.tokens_por_segundo || 0} t/s)!`, "ok");
@@ -719,7 +752,9 @@
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ ata_texto: $("#ataEditor").value }),
         });
-        toast("Rascunho da ata salvo!", "ok");
+        state.drafts.delete(r.id);
+        renderMeetingDetail();
+        toast("Ata salva!", "ok");
       } catch (err) {
         toast(err.message, "err");
       }
@@ -734,6 +769,7 @@
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ revisada_por, ata_texto: $("#ataEditor").value }),
         });
+        state.drafts.delete(r.id);
         toast("Ata aprovada e registrada na auditoria!", "ok");
         renderMeetingDetail();
         loadReunioes(r.id);
@@ -761,14 +797,21 @@
   // ==================== GRAVAÇÃO AO VIVO (MediaRecorder) ====================
   async function startRecording(includeSystemAudio = false) {
     const r = state.currentReuniao;
-    if (!r) return;
-
+    if (!r || r.audio_path || state.recording || state.starting || state.saving) return;
+    state.starting = true;
+    state.extraStreams = [];
+    state.recordingId = r.id;
+    const live = $("#chkLiveTranscribe").checked;
+    const liveModel = $("#whisperModelSelect").value;
     try {
       let stream;
       if (includeSystemAudio) {
         const displayStream = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: true });
+        state.extraStreams.push(displayStream);
+        if (!displayStream.getAudioTracks().length) throw new Error("Marque Compartilhar áudio da aba.");
         const micStream = await navigator.mediaDevices.getUserMedia({ audio: true });
-        const ctx = new AudioContext();
+        state.extraStreams.push(micStream);
+        const ctx = state.mixCtx = new AudioContext();
         const dest = ctx.createMediaStreamDestination();
         if (displayStream.getAudioTracks().length) {
           ctx.createMediaStreamSource(displayStream).connect(dest);
@@ -813,18 +856,37 @@
       }, 1000);
 
       // Transcrição ao vivo em blocos de 20s (gera arquivo WebM independente por bloco)
-      if ($("#chkLiveTranscribe")?.checked) {
-        startLiveChunkCycle(r.id, stream, mime);
+      if (live) {
+        startLiveChunkCycle(r.id, stream, mime, liveModel);
       }
 
       updateRecUI(true);
       toast("Gravação iniciada!", "ok");
     } catch (err) {
+      state.recording = false;
+      releaseStreams();
       toast("Não foi possível acessar o microfone/áudio: " + err.message, "err");
+    } finally {
+      state.starting = false;
     }
   }
 
-  function startLiveChunkCycle(reuniaoId, stream, mime) {
+  function releaseStreams() {
+    state.mediaStream?.getTracks().forEach(t => t.stop());
+    (state.extraStreams || []).forEach(s => s.getTracks().forEach(t => t.stop()));
+    state.mixCtx?.close();
+    state.audioCtx?.close();
+    state.mixCtx = state.audioCtx = null;
+  }
+
+  window.addEventListener("beforeunload", event => {
+    if (state.recording || state.saving || state.drafts.size) {
+      event.preventDefault();
+      event.returnValue = "";
+    }
+  });
+
+  function startLiveChunkCycle(reuniaoId, stream, mime, liveModel) {
     const recordOneBlock = () => {
       if (!state.recording || state.paused) return;
       const offsetAtStart = state.recElapsedSec;
@@ -832,14 +894,18 @@
       const rec = new MediaRecorder(stream, { mimeType: mime });
       state.liveRecorder = rec;
       rec.ondataavailable = (ev) => { if (ev.data && ev.data.size > 0) parts.push(ev.data); };
-      rec.onstop = async () => {
+      // Cada bloco é independente. Abrir o próximo antes de esperar a IA evita lacunas.
+      let done;
+      const job = new Promise(resolve => { done = resolve; });
+      state.liveJobs.add(job);
+      const send = async () => {
         if (!parts.length) return;
         const blob = new Blob(parts, { type: mime });
         if (blob.size < 1200) return;
         const fd = new FormData();
         fd.append("file", blob, "chunk.webm");
         fd.append("offset_seconds", String(offsetAtStart));
-        fd.append("whisper_model", $("#whisperModelSelect")?.value || "auto");
+        fd.append("whisper_model", liveModel);
         try {
           const res = await api(`/api/reunioes/${reuniaoId}/chunk`, { method: "POST", body: fd });
           if (res.segmentos_novos?.length && state.currentReuniao?.id === reuniaoId) {
@@ -852,17 +918,21 @@
             }
           }
         } catch (err) {
-          console.warn("Erro no chunk ao vivo:", err);
+          toast("Prévia incompleta. Transcreva o áudio completo ao terminar.", "err");
         }
       };
+      rec.onstop = () => {
+        clearTimeout(rec.timer);
+        if (state.liveRecorder === rec && state.recording && !state.paused) recordOneBlock();
+        send().finally(() => { state.liveJobs.delete(job); done(); });
+      };
       rec.start();
-      setTimeout(() => {
+      rec.timer = setTimeout(() => {
         if (rec.state === "recording") rec.stop();
-      }, 19000);
+      }, 20000);
     };
-
+    state.nextBlock = recordOneBlock;
     recordOneBlock();
-    state.liveInterval = setInterval(recordOneBlock, 20000);
   }
 
   function togglePauseRecording() {
@@ -870,11 +940,13 @@
     if (state.paused) {
       state.fullRecorder.resume();
       state.paused = false;
+      state.nextBlock?.();
       $("#btnRecPause").textContent = "Pausar";
       toast("Gravação retomada.");
     } else {
       state.fullRecorder.pause();
       state.paused = true;
+      if (state.liveRecorder?.state === "recording") state.liveRecorder.stop();
       $("#btnRecPause").textContent = "Retomar";
       toast("Gravação pausada.");
     }
@@ -882,11 +954,12 @@
 
   async function stopRecording() {
     if (!state.recording || !state.fullRecorder) return;
-    const r = state.currentReuniao;
+    const r = { id: state.recordingId };
+    state.saving = true;
     state.recording = false;
     state.paused = false;
     clearInterval(state.timerInterval);
-    clearInterval(state.liveInterval);
+    state.nextBlock = null;
     if (state.liveRecorder && state.liveRecorder.state === "recording") {
       try { state.liveRecorder.stop(); } catch {}
     }
@@ -900,22 +973,34 @@
     });
 
     state.fullRecorder.stop();
-    state.mediaStream?.getTracks().forEach(t => t.stop());
-    (state.extraStreams || []).forEach(s => s.getTracks().forEach(t => t.stop()));
-
-    updateRecUI(false);
-    toast("Salvando gravação...");
+    releaseStreams();
+    $("#btnRecStop").disabled = true;
+    $("#btnRecPause").disabled = true;
+    toast("Finalizando a transcrição ao vivo e salvando...");
     const blob = await blobPromise;
+    // A gravação integral tem prioridade se o computador atrasar na prévia.
+    const jobs = [...state.liveJobs];
+    if (jobs.length) await Promise.race([Promise.all(jobs), new Promise(resolve => setTimeout(resolve, 15000))]);
 
     const fd = new FormData();
     fd.append("file", blob, `reuniao_${r.id}_${Date.now()}.webm`);
     try {
       state.currentReuniao = await api(`/api/reunioes/${r.id}/audio`, { method: "POST", body: fd });
+      state.saving = false;
       toast("Gravação salva com SHA-256! Você pode revisar a transcrição ou rodar a transcrição completa.", "ok");
       renderMeetingDetail();
       loadReunioes(r.id);
     } catch (err) {
-      toast("Erro ao salvar gravação: " + err.message, "err");
+      const link = document.createElement("a");
+      link.href = URL.createObjectURL(blob);
+      link.download = `recuperacao-reuniao-${r.id}.webm`;
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(link.href), 60000);
+      toast("Falha ao salvar. Confira a cópia baixada. " + err.message, "err");
+      renderMeetingDetail();
+    } finally {
+      state.saving = false;
+      state.fullChunks = [];
     }
   }
 
@@ -923,6 +1008,8 @@
     const box = $("#recBox");
     if (!box) return;
     box.classList.toggle("recording", isRec);
+    $("#audioUploadInput").disabled = isRec;
+    $("#whisperModelSelect").disabled = $("#chkLiveTranscribe").disabled = isRec;
     $("#btnRecMic").disabled = isRec;
     $("#btnRecScreen").disabled = isRec;
     $("#btnRecPause").hidden = !isRec;
@@ -934,7 +1021,7 @@
       const canvas = $("#waveCanvas");
       if (!canvas) return;
       const ctx2d = canvas.getContext("2d");
-      const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      const audioCtx = state.audioCtx = new (window.AudioContext || window.webkitAudioContext)();
       const src = audioCtx.createMediaStreamSource(stream);
       const analyser = audioCtx.createAnalyser();
       analyser.fftSize = 256;

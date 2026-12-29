@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import os
 import subprocess
+from urllib.parse import urlsplit
 from pathlib import Path
 from typing import Any
 
@@ -26,7 +27,9 @@ HOST = os.getenv("MEMORIA_VIVA_HOST", "127.0.0.1")
 PORT = int(os.getenv("MEMORIA_VIVA_PORT", "8000"))
 
 OLLAMA_BASE_URL = os.getenv("OLLAMA_BASE_URL", "http://127.0.0.1:11434").rstrip("/")
-DEFAULT_LLM_MODEL = os.getenv("MEMORIA_VIVA_LLM_MODEL", "qwen2.5:14b")
+if urlsplit(OLLAMA_BASE_URL).hostname not in {"localhost", "127.0.0.1", "::1"}:
+    raise ValueError("O Ollama deve estar nesta máquina.")
+DEFAULT_LLM_MODEL = os.getenv("MEMORIA_VIVA_LLM_MODEL", "")
 DEFAULT_WHISPER_MODEL = os.getenv("MEMORIA_VIVA_WHISPER_MODEL", "auto")
 DEFAULT_WHISPER_DEVICE = os.getenv("MEMORIA_VIVA_WHISPER_DEVICE", "auto")  # auto | cuda | cpu
 DEFAULT_WHISPER_COMPUTE = os.getenv("MEMORIA_VIVA_WHISPER_COMPUTE", "auto")  # auto | float16 | int8_float16 | int8
@@ -38,17 +41,17 @@ RECOMMENDED_LLM_MODELS: list[dict[str, Any]] = [
         "id": "qwen2.5:14b",
         "nome": "Qwen 2.5 14B (Q4)",
         "vram_gb": 9.5,
-        "tier": "Equilíbrio Ouro (24 GB VRAM)",
-        "recomendado_para": "Melhor custo-benefício em PT-BR: rápido, fiel às fontes e sobra VRAM para o Whisper rodar junto.",
-        "velocidade_esperada": "45–70 tokens/s (GPU 24GB)",
+        "tier": "Primeiro teste (24 GB VRAM)",
+        "recomendado_para": "Teste inicial de resumo e ata. Confira o uso real de VRAM.",
+        "velocidade_esperada": "Medir no benchmark local",
     },
     {
         "id": "qwen2.5:32b",
         "nome": "Qwen 2.5 32B (Q4)",
         "vram_gb": 19.8,
-        "tier": "Máxima Qualidade (24 GB VRAM)",
-        "recomendado_para": "Redação institucional impecável em português e atas complexas. Recomenda descarregar Whisper antes.",
-        "velocidade_esperada": "20–35 tokens/s (GPU 24GB)",
+        "tier": "Comparativo (24 GB VRAM)",
+        "recomendado_para": "Compare com o 14B após descarregar o Whisper. Pode usar RAM além da VRAM.",
+        "velocidade_esperada": "Medir no benchmark local",
     },
     {
         "id": "gemma2:27b",
@@ -56,7 +59,7 @@ RECOMMENDED_LLM_MODELS: list[dict[str, Any]] = [
         "vram_gb": 17.5,
         "tier": "Alta Qualidade Textual (24 GB VRAM)",
         "recomendado_para": "Português muito natural e excelente capacidade de seguir modelos de atas anteriores.",
-        "velocidade_esperada": "22–38 tokens/s (GPU 24GB)",
+        "velocidade_esperada": "Medir no benchmark local",
     },
     {
         "id": "mistral-small:24b",
@@ -64,7 +67,7 @@ RECOMMENDED_LLM_MODELS: list[dict[str, Any]] = [
         "vram_gb": 15.0,
         "tier": "Alta Qualidade + Contexto (24 GB VRAM)",
         "recomendado_para": "Ótimo para reuniões longas e extração estruturada de decisões e encaminhamentos.",
-        "velocidade_esperada": "28–45 tokens/s (GPU 24GB)",
+        "velocidade_esperada": "Medir no benchmark local",
     },
     {
         "id": "qwen2.5:7b",
@@ -72,7 +75,7 @@ RECOMMENDED_LLM_MODELS: list[dict[str, Any]] = [
         "vram_gb": 4.9,
         "tier": "Rápido / Notebook 6-8 GB ou CPU",
         "recomendado_para": "Ideal para testes rápidos, máquinas com menos VRAM ou uso simultâneo pesado.",
-        "velocidade_esperada": "80–120 tokens/s (GPU) | 8–18 t/s (CPU)",
+        "velocidade_esperada": "Medir no benchmark local",
     },
     {
         "id": "llama3.1:8b",
@@ -80,7 +83,7 @@ RECOMMENDED_LLM_MODELS: list[dict[str, Any]] = [
         "vram_gb": 5.0,
         "tier": "Leve / Alternativa",
         "recomendado_para": "Bom resumo geral, mas tende a ser menos formal em PT-BR que Qwen 2.5 e Gemma 2.",
-        "velocidade_esperada": "80–115 tokens/s (GPU)",
+        "velocidade_esperada": "Medir no benchmark local",
     },
     {
         "id": "qwen2.5:3b",
@@ -88,7 +91,7 @@ RECOMMENDED_LLM_MODELS: list[dict[str, Any]] = [
         "vram_gb": 2.2,
         "tier": "Ultra-leve (Notebook 4 GB VRAM)",
         "recomendado_para": "Para testes em notebooks modestos (como RTX 3050 4GB) ou apenas CPU.",
-        "velocidade_esperada": "60+ tokens/s (4GB GPU) | 15–30 t/s (CPU)",
+        "velocidade_esperada": "Medir no benchmark local",
     },
 ]
 
@@ -116,6 +119,12 @@ WHISPER_MODELS: list[dict[str, Any]] = [
         "nome": "Whisper Small",
         "vram_gb": 0.9,
         "recomendado_para": "Ótimo para transcrição ao vivo rápida em notebook 4 GB ou CPU.",
+    },
+    {
+        "id": "base",
+        "nome": "Whisper Base",
+        "vram_gb": 0.5,
+        "recomendado_para": "Ensaio rápido em CPU.",
     },
     {
         "id": "tiny",

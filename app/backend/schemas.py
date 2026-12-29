@@ -29,7 +29,7 @@ class ReuniaoUpdate(BaseModel):
     numero_ata: str | None = None
     nivel_acesso: NivelAcesso | None = None
     ata_texto: str | None = None
-    status: str | None = None
+    model_config = {"extra": "forbid"}
 
 
 class SegmentoUpdate(BaseModel):
@@ -49,7 +49,7 @@ class GenerateSummaryRequest(BaseModel):
 
 class GenerateAtaRequest(BaseModel):
     llm_model: str | None = None
-    referencia_ids: list[int] | None = None
+    referencia_ids: list[int] | None = Field(default=None, max_length=3)
     instrucoes_extras: str = Field(default="")
 
 
